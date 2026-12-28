@@ -114,13 +114,13 @@ public enum OrbitReleaseHistory {
         OrbitReleaseNotes(
             version: version,
             dateLabel: "29 December 2026",
-            headline: "Orbit Bento UI audit, zero-space clipboard drawer, and v1.1.5 polish.",
+            headline: "Orbit Free is active — optional Pro features marked Coming Soon.",
             highlights: [
-                "Added dedicated ⌥ Tab sidebar section with animated Horizontal Strip, Compact Grid, and Vertical List layout previews.",
-                "Added App icons vs. Live thumbnails toggle, hotkey picker, optional ⌘+Tab replacement, sorting, display placement, and excluded apps.",
-                "Removed Switch windows button and ⌥ Tab HUD toggle from the main Overview dashboard to keep it focused on CPU & RAM.",
-                "Added optional local battery alerts, flat Orbit Bento pill pickers, and bounded icon caching.",
-                "Verified live Check for Updates against https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json."
+                "Framing Orbit clearly as free today with zero account lock-in and no inactive license buttons.",
+                "Updated Settings → License with an upcoming Orbit Pro roadmap (one-time upgrade, no forced subscriptions).",
+                "Replaced the saved-layouts Pro pill with a Pro · Soon badge so nothing appears locked.",
+                "Updated in-app Release Notes and added clear Gatekeeper install guidance for non-notarized builds.",
+                "Includes SMAppService.mainApp Launch at Login from v1.1.6."
             ]
         )
     }

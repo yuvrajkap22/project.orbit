@@ -589,7 +589,7 @@ private struct SettingsDetail: View {
                                     .font(.system(size: 12, weight: .medium))
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                 if !model.isFeatureAvailable(.customLayouts) {
-                                    OrbitPill(title: "Pro", tint: OrbitColors.warning(scheme))
+                                    OrbitPill(title: "Pro · Soon", tint: OrbitColors.primaryIndigo(scheme))
                                 }
                             }
                             Spacer()
@@ -1019,62 +1019,35 @@ private struct SettingsDetail: View {
 
     private var licenseControls: some View {
         VStack(spacing: 16) {
-            OrbitGroupedSection("Current Entitlement") {
+            OrbitGroupedSection("Current Plan") {
                 OrbitSettingsRow(
-                    title: "Effective tier",
-                    subtitle: "Evaluated locally through FeatureRegistry with zero account lock-in."
+                    title: "Orbit Free",
+                    subtitle: "Everything in Orbit today is completely free, local-first, and requires no account."
                 ) {
-                    HStack(spacing: 8) {
-                        Text(model.entitlements.tier.rawValue.capitalized)
-                            .font(.system(size: 13.5, weight: .semibold))
-                        OrbitPill(title: "Active", tint: OrbitColors.accent(scheme))
-                    }
+                    OrbitPill(title: "Active", tint: OrbitColors.accent(scheme))
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(
-                    title: "Offline license actions",
-                    subtitle: "Provider-neutral hook ready for future StoreKit or license-key integration."
+                    title: "Orbit Pro",
+                    subtitle: "We're building optional Pro features as a future one-time upgrade — no forced subscriptions."
                 ) {
-                    HStack(spacing: 8) {
-                        Button("Verify License") {
-                            model.verifyLicense()
-                        }
-                        .buttonStyle(OrbitSecondaryButtonStyle())
-                        Button("Restore Purchases") {
-                            model.restorePurchases()
-                        }
-                        .buttonStyle(OrbitGhostButtonStyle())
-                    }
-                }
-                if let msg = model.licenseStatusMessage {
-                    OrbitRowDivider()
-                    HStack(spacing: 8) {
-                        Image(systemName: "info.circle")
-                            .font(.system(size: 12))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        Text(msg)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    OrbitPill(title: "Coming soon", tint: OrbitColors.primaryIndigo(scheme))
                 }
             }
 
-            OrbitGroupedSection("Orbit Pro Benefits") {
+            OrbitGroupedSection("Upcoming Pro Features") {
                 let benefits: [(String, String, String)] = [
-                    ("chart.xyaxis.line", "Extended Historical Analytics", "Longer CPU, memory, and network trends stored safely on your Mac."),
-                    ("waveform.path.ecg", "Advanced Process Insights", "Deeper per-process energy impact and wakeup diagnostics."),
-                    ("rectangle.split.3x1", "Custom Window Layouts", "Save, rename, and apply unlimited custom screen-zone layouts."),
-                    ("doc.on.clipboard", "Advanced Clipboard Management", "Extended retention windows and larger clipboard history caps."),
-                    ("internaldrive", "Advanced Disk Analysis", "Faster large-file and cache discovery across user folders."),
-                    ("slider.horizontal.3", "Extended Customization", "Extra menu bar display options and layout tuning.")
+                    ("battery.100percent.bolt", "Battery Charge Limiter & Wattage Insights", "80% charge cap, heat protection, and per-app drain estimates."),
+                    ("rectangle.split.3x1", "Custom Layouts & App Rules", "Visual zone editor, named workspace presets, and one-hotkey launch rules."),
+                    ("chart.xyaxis.line", "Long-Term Hardware History", "30- to 365-day CPU, RAM, thermal, and network logs stored locally."),
+                    ("doc.on.clipboard", "Power Clipboard & Snippets", "Unlimited history, pinned collections, quick-paste overlay, and text snippets."),
+                    ("internaldrive", "Deep Disk & Dev Cache Cleaner", "Treemap visualization plus safe Xcode, npm, Docker, and Brew cache cleanup."),
+                    ("slider.horizontal.3", "Menu Bar Profiles & Automation", "Auto-switch widgets, themes, and keep-awake rules by power source or app.")
                 ]
                 ForEach(Array(benefits.enumerated()), id: \.offset) { index, item in
                     if index > 0 { OrbitRowDivider() }
                     OrbitSettingsRow(title: item.1, subtitle: item.2, symbol: item.0, symbolTint: OrbitColors.primaryIndigo(scheme)) {
-                        OrbitPill(title: "Pro", tint: OrbitColors.primaryIndigo(scheme))
+                        OrbitPill(title: "Coming soon", tint: OrbitColors.primaryIndigo(scheme))
                     }
                 }
             }

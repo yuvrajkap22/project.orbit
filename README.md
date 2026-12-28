@@ -49,7 +49,11 @@
 2. Open `ORBIT.dmg` and drag **ORBIT.app** into **Applications**.
 3. Launch **Orbit**. (On first run, a standalone onboarding walkthrough introduces features and optional permissions.)
 
-> Local builds are signed with `Apple Development` (not yet Apple-notarized). For public Gatekeeper-clean distribution, see [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md).
+> **Note on first launch:** Orbit is currently signed with a local `Apple Development` certificate (not yet Apple-notarized). On first open, either:
+> - Click **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway**, **or**
+> - Run `xattr -cr /Applications/ORBIT.app` once in Terminal.
+>
+> For notarized distribution once ready, see [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md).
 
 ### Option 2 — Build from source
 ```zsh
@@ -71,7 +75,7 @@ This builds `.build/ORBIT.app` (`arm64`), verifies tests, and outputs a signed `
 | macOS | macOS 14.0+ |
 | Active CPU (M2, 2s polling) | `0.6%` |
 | Resident Memory (`RSS`) | `127.9 MB` |
-| App / DMG Size | `10 MB` / `3.9 MB` |
+| App / DMG Size | `10 MB` / `3.6 MB` |
 | Automated Tests | `47 / 47` passing |
 
 ---
@@ -81,7 +85,7 @@ This builds `.build/ORBIT.app` (`arm64`), verifies tests, and outputs a signed `
 - **No accounts, no cloud, no telemetry.** Everything stays on your Mac.
 - **Accessibility** *(optional)* — window raising/closing, window snapping/layouts, and optional `⌘ + Tab` replacement.
 - **Screen Recording** *(optional)* — live window thumbnails and titles inside the Window Switcher.
-- **Updates** — checks `https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json` for new releases (configurable in **Settings → About**).
+- **Updates** — checks `https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json` for new releases inside **Settings → About**.
 
 ---
 

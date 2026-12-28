@@ -2,6 +2,12 @@
 
 All notable releases for **Orbit** (native Apple Silicon macOS utility).
 
+## v1.1.7 — 2026-12-29
+- Kept **Orbit Free** completely unlocked today and updated **Settings → License** to mark **Orbit Pro** as **Coming soon** (planned as a future one-time upgrade, no forced subscriptions).
+- Removed inactive `Verify License` / `Restore Purchases` buttons while payment integration is not yet launched, and changed the saved-layouts badge to **`Pro · Soon`**.
+- Updated the in-app **Release Notes** fallback in `UpdateModels.swift` (previously showing `v1.1.5`).
+- Added clear first-launch Gatekeeper guidance (**Open Anyway** and `xattr -cr`) in `README.md`.
+
 ## v1.1.6 — 2026-12-29
 - Added real **Launch at Login** toggle (`SMAppService.mainApp`) inside **Settings → General**, with automatic status sync and guidance if macOS requires approval in Login Items.
 

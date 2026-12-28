@@ -1,9 +1,10 @@
 {
-  "version": "1.1.6",
-  "headline": "Orbit v1.1.6 — Launch at Login",
+  "version": "1.1.7",
+  "headline": "Orbit v1.1.7 — Free Today, Pro Coming Soon",
   "releaseNotes": [
-    "Added real native Launch at Login toggle using macOS SMAppService.mainApp",
-    "Syncs automatically with System Settings → General → Login Items"
+    "Orbit is now framed clearly as free today with no accounts, paywalls, or inactive license buttons",
+    "Updated Settings → License to preview upcoming one-time Orbit Pro features as Coming soon",
+    "Updated in-app Release Notes fallback and added free-install Gatekeeper guidance in README"
   ],
   "publishedAt": "2026-12-29",
   "downloadURL": "https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg"
