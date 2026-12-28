@@ -282,25 +282,29 @@ struct OnboardingView: View {
             }
 
             HStack(spacing: 14) {
-                if menuBarPreviewStage == 0 {
+                if !model.menuBarConfig.showInlineStats || model.menuBarConfig.enabledWidgets.isEmpty {
                     Image(nsImage: OrbitMenuBarIcon.templateImage)
                         .scaleEffect(1.3)
                 } else {
-                    if menuBarPreviewStage >= 1 {
+                    if model.menuBarConfig.enabledWidgets.contains(.cpu) {
                         chipStat("cpu", model.snapshot.isWarm ? OrbitFormat.percent(model.snapshot.cpu.total) : "…")
                     }
-                    if menuBarPreviewStage >= 2 {
+                    if model.menuBarConfig.enabledWidgets.contains(.memory) {
                         chipStat("memorychip", model.snapshot.memory.physicalBytes > 0 ? OrbitFormat.percent(model.snapshot.memory.utilization) : "…")
                     }
-                    if menuBarPreviewStage >= 3 {
+                    if model.menuBarConfig.enabledWidgets.contains(.gpu) {
                         chipStat("cube.transparent", model.snapshot.gpu.utilization.map { OrbitFormat.percent($0) } ?? "N/A")
+                    }
+                    if model.menuBarConfig.enabledWidgets.contains(.battery) {
+                        let batSymbol = model.snapshot.battery.chargingState == .charging ? "battery.100percent.bolt" : "battery.100percent"
+                        chipStat(batSymbol, model.snapshot.battery.chargeFraction.map { OrbitFormat.percent($0) } ?? "AC")
                     }
                 }
             }
             .frame(height: 40)
             .padding(.horizontal, 22)
             .background(Color.primary.opacity(scheme == .dark ? 0.09 : 0.06), in: Capsule())
-            .animation(reduceMotion ? nil : slideCurve, value: menuBarPreviewStage)
+            .animation(reduceMotion ? nil : slideCurve, value: model.menuBarConfig)
 
             // Sleek Orbit Bento toggle pills replacing default macOS segmented control
             HStack(spacing: 8) {
