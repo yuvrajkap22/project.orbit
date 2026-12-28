@@ -150,20 +150,13 @@ struct BatteryView: View {
                             OrbitPill(title: label, tint: OrbitColors.warning(scheme), systemImage: "bolt.fill")
                                 .monospacedDigit()
                         }
-                        Picker(
-                            "Sleep prevention duration",
-                            selection: Binding(
-                                get: { keepAwake.activeDuration },
-                                set: { keepAwake.setDuration($0, preventDisplaySleep: preventDisplaySleep) }
-                            )
-                        ) {
+                        OrbitPillMenu(keepAwake.activeDuration.rawValue) {
                             ForEach(KeepAwakeDuration.allCases) { duration in
-                                Text(duration.rawValue).tag(duration)
+                                Button(duration.rawValue) {
+                                    keepAwake.setDuration(duration, preventDisplaySleep: preventDisplaySleep)
+                                }
                             }
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(width: 124)
                     }
 
                     OrbitRowDivider()

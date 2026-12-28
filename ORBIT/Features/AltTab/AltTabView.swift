@@ -110,8 +110,7 @@ struct AltTabView: View {
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             }
                             Spacer()
-                            Picker(
-                                "Card preview style",
+                            OrbitSegmentedPills(
                                 selection: Binding(
                                     get: { config.showWindowThumbnails },
                                     set: { show in
@@ -119,14 +118,9 @@ struct AltTabView: View {
                                         updated.showWindowThumbnails = show
                                         model.updateSwitcherConfig(updated)
                                     }
-                                )
-                            ) {
-                                Text("App icons").tag(false)
-                                Text("Live thumbnails").tag(true)
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.segmented)
-                            .frame(width: 224)
+                                ),
+                                options: [(false, "App icons"), (true, "Live thumbnails")]
+                            )
                         }
 
                         if config.showWindowThumbnails && !model.permissions.screenRecording.isGranted {

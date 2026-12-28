@@ -86,13 +86,10 @@ struct NetworkView: View {
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             }
                             Spacer()
-                            Picker("Range", selection: $model.selectedHistoryRange) {
-                                ForEach(HistoryRange.allCases) { range in
-                                    Text(range.displayName).tag(range)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .frame(width: 210)
+                            OrbitSegmentedPills(
+                                selection: $model.selectedHistoryRange,
+                                options: HistoryRange.allCases.map { ($0, $0.displayName) }
+                            )
                             .onChange(of: model.selectedHistoryRange) { _, _ in
                                 model.reloadStoredHistory()
                             }

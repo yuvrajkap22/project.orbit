@@ -159,12 +159,10 @@ struct DiskAnalyzerView: View {
                                 .padding(.vertical, 7)
                                 .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 
-                                Picker("Sort", selection: $sortBySize) {
-                                    Text("Largest").tag(true)
-                                    Text("Name").tag(false)
-                                }
-                                .pickerStyle(.segmented)
-                                .frame(width: 150)
+                                OrbitSegmentedPills(
+                                    selection: $sortBySize,
+                                    options: [(true, "Largest"), (false, "Name")]
+                                )
                             }
                             .padding(14)
 

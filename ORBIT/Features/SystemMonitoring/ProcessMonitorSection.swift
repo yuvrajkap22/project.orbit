@@ -42,13 +42,10 @@ struct ProcessMonitorSection: View {
                             .monospacedDigit()
                     }
                     Spacer()
-                    Picker("Sort", selection: $sortField) {
-                        ForEach(ProcessSortField.allCases) { field in
-                            Text(field.rawValue).tag(field)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 296)
+                    OrbitSegmentedPills(
+                        selection: $sortField,
+                        options: ProcessSortField.allCases.map { ($0, $0.rawValue) }
+                    )
 
                     Button {
                         sortAscending.toggle()

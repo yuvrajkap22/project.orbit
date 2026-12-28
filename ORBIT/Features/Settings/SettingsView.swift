@@ -256,47 +256,36 @@ private struct SettingsDetail: View {
 
             OrbitGroupedSection("Animations") {
                 OrbitSettingsRow(title: "Animation speed") {
-                    Picker("Animation speed", selection: $animationSpeed) {
+                    OrbitPillMenu(OrbitAnimationSpeed.from(storedValue: animationSpeed).rawValue) {
                         ForEach(OrbitAnimationSpeed.allCases) { speed in
-                            Text(speed.rawValue).tag(speed.rawValue)
+                            Button(speed.rawValue) { animationSpeed = speed.rawValue }
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 132)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(
                     title: "Motion accessibility",
                     subtitle: "macOS Reduce Motion always overrides this preference."
                 ) {
-                    Picker("Motion", selection: $motionPreference) {
-                        ForEach(OrbitMotionPreference.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                    OrbitPillMenu(OrbitMotionPreference.from(storedValue: motionPreference).rawValue) {
+                        ForEach(OrbitMotionPreference.allCases) { pref in
+                            Button(pref.rawValue) { motionPreference = pref.rawValue }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 132)
                 }
             }
 
             OrbitGroupedSection("⌥ Tab") {
                 OrbitSettingsRow(title: "List width") {
-                    Picker(
-                        "List width",
-                        selection: Binding(
-                            get: { model.switcherConfig.listWidth },
-                            set: { width in
+                    OrbitPillMenu(model.switcherConfig.listWidth.rawValue) {
+                        ForEach(SwitcherListWidth.allCases) { width in
+                            Button(width.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.listWidth = width
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherListWidth.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 132)
                 }
             }
         }
@@ -389,25 +378,16 @@ private struct SettingsDetail: View {
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Format") {
-                    Picker(
-                        "Format",
-                        selection: Binding(
-                            get: { model.menuBarConfig.format },
-                            set: { newFormat in
+                    OrbitPillMenu(model.menuBarConfig.format.rawValue) {
+                        ForEach(MenuBarDisplayFormat.allCases) { fmt in
+                            Button(fmt.rawValue) {
                                 var updated = model.menuBarConfig
-                                updated.format = newFormat
-                                updated.showInlineStats = newFormat != .iconOnly
+                                updated.format = fmt
+                                updated.showInlineStats = fmt != .iconOnly
                                 model.updateMenuBarConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(MenuBarDisplayFormat.allCases) { fmt in
-                            Text(fmt.rawValue).tag(fmt)
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 140)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Show one decimal place") {
@@ -638,25 +618,15 @@ private struct SettingsDetail: View {
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Global shortcut") {
-                    Picker(
-                        "Global shortcut",
-                        selection: Binding(
-                            get: { model.switcherConfig.hotkeyPreset },
-                            set: { preset in
+                    OrbitPillMenu(model.switcherConfig.hotkeyPreset.displayName, disabled: !model.switcherConfig.enableGlobalHotkey) {
+                        ForEach(SwitcherHotkeyPreset.allCases) { preset in
+                            Button(preset.displayName) {
                                 var updated = model.switcherConfig
                                 updated.hotkeyPreset = preset
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherHotkeyPreset.allCases) { preset in
-                            Text(preset.displayName).tag(preset)
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
-                    .disabled(!model.switcherConfig.enableGlobalHotkey)
                 }
                 if case .conflict(let preset, _) = model.hotkeyStatus {
                     OrbitRowDivider()
@@ -708,136 +678,87 @@ private struct SettingsDetail: View {
 
             OrbitGroupedSection("Layout & Behavior") {
                 OrbitSettingsRow(title: "Default mode") {
-                    Picker(
-                        "Default mode",
-                        selection: Binding(
-                            get: { model.switcherConfig.defaultMode },
-                            set: { mode in
+                    OrbitPillMenu(model.switcherConfig.defaultMode.rawValue) {
+                        ForEach(SwitcherMode.allCases) { mode in
+                            Button(mode.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.defaultMode = mode
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherMode.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Layout style") {
-                    Picker(
-                        "Layout style",
-                        selection: Binding(
-                            get: { model.switcherConfig.layout },
-                            set: { layout in
+                    OrbitPillMenu(model.switcherConfig.layout.rawValue) {
+                        ForEach(SwitcherLayoutStyle.allCases) { layout in
+                            Button(layout.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.layout = layout
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherLayoutStyle.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "List width") {
-                    Picker(
-                        "List width",
-                        selection: Binding(
-                            get: { model.switcherConfig.listWidth },
-                            set: { width in
+                    OrbitPillMenu(model.switcherConfig.listWidth.rawValue) {
+                        ForEach(SwitcherListWidth.allCases) { width in
+                            Button(width.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.listWidth = width
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherListWidth.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Item spacing") {
-                    Picker(
-                        "Item spacing",
-                        selection: Binding(
-                            get: { model.switcherConfig.itemSpacing },
-                            set: { spacing in
+                    OrbitPillMenu(model.switcherConfig.itemSpacing.rawValue) {
+                        ForEach(SwitcherItemSpacing.allCases) { spacing in
+                            Button(spacing.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.itemSpacing = spacing
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherItemSpacing.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Sorting") {
-                    Picker(
-                        "Sorting",
-                        selection: Binding(
-                            get: { model.switcherConfig.sortOrder },
-                            set: { order in
+                    OrbitPillMenu(model.switcherConfig.sortOrder.rawValue) {
+                        ForEach(SwitcherSortOrder.allCases) { order in
+                            Button(order.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.sortOrder = order
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherSortOrder.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 162)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Thumbnail size") {
-                    Picker(
-                        "Thumbnail size",
-                        selection: Binding(
-                            get: { model.switcherConfig.thumbnailSize },
-                            set: { size in
+                    OrbitPillMenu(model.switcherConfig.thumbnailSize.rawValue) {
+                        ForEach(SwitcherThumbnailSize.allCases) { size in
+                            Button(size.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.thumbnailSize = size
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherThumbnailSize.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 146)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Monitor placement") {
-                    Picker(
-                        "Monitor placement",
-                        selection: Binding(
-                            get: { model.switcherConfig.monitorPlacement },
-                            set: { place in
+                    OrbitPillMenu(model.switcherConfig.monitorPlacement.rawValue) {
+                        ForEach(SwitcherMonitorPlacement.allCases) { place in
+                            Button(place.rawValue) {
                                 var updated = model.switcherConfig
                                 updated.monitorPlacement = place
                                 model.updateSwitcherConfig(updated)
                             }
-                        )
-                    ) {
-                        ForEach(SwitcherMonitorPlacement.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: 196)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Live window thumbnails", subtitle: "Uses Screen Recording permission when granted.") {
@@ -1217,43 +1138,6 @@ private struct SettingsDetail: View {
         case .failed(let message):
             OrbitPill(title: message, tint: OrbitColors.warning(scheme), systemImage: "exclamationmark.triangle")
         }
-    }
-}
-
-/// Brand-aligned flat pill dropdown button replacing macOS's default grey/purple `Menu` picker chrome.
-private struct OrbitPillMenu<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    let label: String
-    @ViewBuilder let content: () -> Content
-
-    init(_ label: String, @ViewBuilder content: @escaping () -> Content) {
-        self.label = label
-        self.content = content
-    }
-
-    var body: some View {
-        Menu {
-            content()
-        } label: {
-            HStack(spacing: 6) {
-                Text(label)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(OrbitColors.primaryInk(scheme))
-                    .monospacedDigit()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(OrbitColors.subtleWell(scheme), in: Capsule())
-            .overlay {
-                Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
     }
 }
 
