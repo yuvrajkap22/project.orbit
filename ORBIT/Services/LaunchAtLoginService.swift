@@ -1,5 +1,6 @@
 import Foundation
 import ServiceManagement
+import OrbitCore
 
 /// Manages native macOS Launch at Login via `ServiceManagement.SMAppService.mainApp`.
 /// Requires zero helper bundles or background daemons on macOS 13+.
