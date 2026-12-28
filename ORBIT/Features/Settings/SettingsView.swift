@@ -140,6 +140,7 @@ private struct SettingsDetail: View {
     @AppStorage(OrbitPreferenceKey.motionPreference) private var motionPreference = OrbitMotionPreference.system.rawValue
     @AppStorage(OrbitPreferenceKey.animationSpeed) private var animationSpeed = OrbitAnimationSpeed.regular.rawValue
     @AppStorage(OrbitPreferenceKey.monitoringInterval) private var monitoringInterval = 2.0
+    @AppStorage(OrbitPreferenceKey.showInDock) private var showInDock = true
     @State private var confirmClearHistory = false
     @State private var selectedExcludedBundle: String?
 
@@ -173,6 +174,24 @@ private struct SettingsDetail: View {
                 ) {
                     Button("Replay") { onReplayOnboarding() }
                         .buttonStyle(OrbitSecondaryButtonStyle())
+                }
+                OrbitRowDivider()
+                OrbitSettingsRow(
+                    title: "Show icon in Dock",
+                    subtitle: "Turn off to run Orbit quietly from the menu bar only.",
+                    symbol: "dock.rectangle",
+                    symbolTint: OrbitColors.primaryIndigo(scheme)
+                ) {
+                    Toggle("Show icon in Dock", isOn: $showInDock)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .tint(OrbitColors.primaryIndigo(scheme))
+                        .onChange(of: showInDock) { _, visible in
+                            NSApp.setActivationPolicy(visible ? .regular : .accessory)
+                            if visible {
+                                NSApp.activate(ignoringOtherApps: true)
+                            }
+                        }
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(

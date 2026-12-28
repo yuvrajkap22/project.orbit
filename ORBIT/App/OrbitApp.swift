@@ -87,12 +87,28 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
 
     func completeOnboardingAndOpenMain() {
         UserDefaults.standard.set(true, forKey: OrbitPreferenceKey.hasCompletedOnboarding)
-        onboardingWindow?.close()
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard let oldWindow = onboardingWindow, !reduceMotion else {
+            onboardingWindow?.close()
+            onboardingWindow = nil
+            showMainWindow()
+            return
+        }
         onboardingWindow = nil
-        showMainWindow()
+        showMainWindow(fadeIn: true)
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.24
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            oldWindow.animator().alphaValue = 0
+        }, completionHandler: {
+            Task { @MainActor in
+                oldWindow.close()
+                oldWindow.alphaValue = 1
+            }
+        })
     }
 
-    func showMainWindow(selecting section: NavigationSection? = nil) {
+    func showMainWindow(selecting section: NavigationSection? = nil, fadeIn: Bool = false) {
         if let section {
             model.selectedSection = section
         }
@@ -132,8 +148,18 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
         window.contentView = hosting
         window.center()
         model.isMainWindowVisible = true
+        if fadeIn {
+            window.alphaValue = 0
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        if fadeIn {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.30
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().alphaValue = 1
+            }
+        }
         mainWindow = window
         model.refresh(forceProcessScan: true)
     }
@@ -152,7 +178,8 @@ final class OrbitAppDelegate: NSObject, NSApplicationDelegate {
     var menuBarController: MenuBarStatusController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
+        let showInDock = UserDefaults.standard.object(forKey: OrbitPreferenceKey.showInDock) as? Bool ?? true
+        NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
         menuBarController = MenuBarStatusController(model: model) { [weak self] section in
             self?.coordinator.showMainWindow(selecting: section)
         }

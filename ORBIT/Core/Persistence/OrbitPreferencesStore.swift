@@ -18,6 +18,7 @@ public enum OrbitPreferenceKey {
     public static let featureNetworkEnabled = "featureNetworkEnabled"
     public static let featureBatteryEnabled = "featureBatteryEnabled"
     public static let featureStorageEnabled = "featureStorageEnabled"
+    public static let showInDock = "showInDock"
     public static let hasCompletedOnboarding = "hasCompletedOnboarding"
     public static let lastLaunchedAppVersion = "lastLaunchedAppVersion"
     public static let updateFeedURL = "updateFeedURL"

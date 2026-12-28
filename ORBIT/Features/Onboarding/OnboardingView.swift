@@ -557,10 +557,6 @@ struct OnboardingView: View {
                 .font(.system(size: 15))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-
-            Button("Let's Go", action: onFinish)
-                .buttonStyle(OnboardingCTAStyle(prominent: true))
-                .padding(.top, 6)
         }
     }
 
