@@ -1,0 +1,778 @@
+import SwiftUI
+import AppKit
+import OrbitCore
+
+/// Native Stitch-designed Menu Bar Popover covering all 6 screens:
+/// `OrbitMenuCPU`, `OrbitMenuRAM`, `OrbitMenuBattery`, `OrbitMenuNetwork`, `OrbitMenuDisk`, `OrbitMenuGPU`.
+/// - Strictly toggle-gated: only tabs whose menu bar widget is enabled in Settings appear in the tab bar.
+/// - Zero dummy values: unavailable hardware stats render honestly (`—` / `N/A` / `On hold`).
+/// - Full-height non-collapsing Top 10 processes list with Stats.app-style inline `Quit` / `Force` controls.
+struct MenuBarPopoverView: View {
+    @EnvironmentObject private var model: OrbitAppModel
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @AppStorage(OrbitPreferenceKey.appearance) private var appearance = OrbitAppearanceMode.system.rawValue
+    @AppStorage(OrbitPreferenceKey.motionPreference) private var motionPreference = OrbitMotionPreference.system.rawValue
+    @Namespace private var tabNamespace
+
+    @State private var confirmingPID: Int32?
+
+    var onOpenWindow: (NavigationSection?) -> Void
+
+    private var appearanceMode: OrbitAppearanceMode {
+        OrbitAppearanceMode.from(storedValue: appearance)
+    }
+
+    private var reduceMotion: Bool {
+        systemReduceMotion || OrbitMotionPreference.from(storedValue: motionPreference) == .reduced
+    }
+
+    private var tabAnimation: Animation? {
+        reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.14)
+    }
+
+    /// Strictly shows ONLY tabs corresponding to widgets currently toggled ON in Settings → Menu Bar.
+    private var visibleTabs: [MenuBarPopoverTab] {
+        let enabled = model.menuBarConfig.enabledWidgets
+        guard model.menuBarConfig.showInlineStats else {
+            return [.cpu, .ram, .battery]
+        }
+        var tabs: [MenuBarPopoverTab] = []
+        for widget in model.menuBarConfig.orderedWidgets where enabled.contains(widget) {
+            let tab: MenuBarPopoverTab = switch widget {
+            case .cpu: .cpu
+            case .memory: .ram
+            case .battery: .battery
+            case .networkDown, .networkUp: .network
+            case .storage: .disk
+            case .gpu: .gpu
+            }
+            if !tabs.contains(tab) {
+                tabs.append(tab)
+            }
+        }
+        return tabs.isEmpty ? [.cpu, .ram, .battery] : tabs
+    }
+
+    private var activeTab: MenuBarPopoverTab {
+        if visibleTabs.contains(model.selectedMenuBarTab) {
+            return model.selectedMenuBarTab
+        }
+        return visibleTabs.first ?? .cpu
+    }
+
+    private var sortedProcesses: [ProcessRecord] {
+        switch activeTab {
+        case .battery:
+            return Array(model.processes.sorted { $0.energyImpact > $1.energyImpact }.prefix(10))
+        case .cpu, .network, .gpu:
+            return Array(model.processes.sorted { $0.cpuPercent > $1.cpuPercent }.prefix(10))
+        case .ram, .disk:
+            return Array(model.processes.sorted { $0.memoryBytes > $1.memoryBytes }.prefix(10))
+        }
+    }
+
+    private var processHeaderLeft: String {
+        switch activeTab {
+        case .battery: "Top 10 by energy impact"
+        case .network: "Top 10 by CPU"
+        case .disk: "Top 10 by memory"
+        case .gpu: "Top 10 by CPU"
+        case .cpu, .ram: "Top 10 processes"
+        }
+    }
+
+    private var processHeaderRight: String {
+        switch activeTab {
+        case .battery: "ENERGY"
+        case .ram, .disk: "MEM"
+        case .cpu, .network, .gpu: "CPU"
+        }
+    }
+
+    private var cpuBars: [Double] {
+        let pts: [Double] = model.storedHistory.count >= 2
+            ? model.storedHistory.suffix(12).map(\.cpuTotal)
+            : model.history.points.suffix(12).map(\.cpuTotal)
+        return pad12(pts)
+    }
+
+    private var gpuBars: [Double] {
+        let pts = model.storedHistory.suffix(12).compactMap(\.gpuUtilization)
+        return pad12(pts)
+    }
+
+    private var networkBars: [Double] {
+        let raw = model.storedHistory.suffix(12).compactMap(\.networkDownBps)
+        let peak = max(1.0, raw.max() ?? 1.0)
+        return pad12(raw.map { min(max($0 / peak, 0), 1) })
+    }
+
+    private func pad12(_ pts: [Double]) -> [Double] {
+        if pts.count >= 12 { return Array(pts.suffix(12)) }
+        return Array(repeating: 0.0, count: max(0, 12 - pts.count)) + pts
+    }
+
+    var body: some View {
+        VStack(spacing: 11) {
+            // Header
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    OrbitMark(size: 24, style: .appBadge)
+                    Text("Orbit")
+                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .tracking(-0.2)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                }
+                Spacer()
+                Button {
+                    onOpenWindow(.settings)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .frame(width: 28, height: 28)
+                        .background(OrbitColors.subtleWell(scheme), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Open Settings")
+                .accessibilityLabel("Open Settings")
+            }
+
+            // Segmented Tabs — strictly shows only enabled widgets
+            if visibleTabs.count > 1 {
+                HStack(spacing: 2) {
+                    ForEach(visibleTabs) { tab in
+                        let isSelected = activeTab == tab
+                        Button {
+                            confirmingPID = nil
+                            if reduceMotion {
+                                model.selectedMenuBarTab = tab
+                            } else {
+                                withAnimation(tabAnimation) {
+                                    model.selectedMenuBarTab = tab
+                                }
+                            }
+                        } label: {
+                            Text(shortTabLabel(tab))
+                                .font(.system(size: visibleTabs.count > 4 ? 10.5 : 11.5, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5.5)
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(OrbitColors.inkPill(scheme))
+                                            .matchedGeometryEffect(id: "menuBarActiveTab", in: tabNamespace)
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(3)
+                .background(OrbitColors.subtleWell(scheme), in: Capsule())
+            }
+
+            // Active Hero Metric Card
+            Group {
+                switch activeTab {
+                case .cpu: cpuHeroCard
+                case .ram: ramHeroCard
+                case .battery: batteryHeroCard
+                case .network: networkHeroCard
+                case .disk: diskHeroCard
+                case .gpu: gpuHeroCard
+                }
+            }
+            .id(activeTab)
+            .transition(reduceMotion ? .identity : .opacity)
+
+            // Top 10 Processes / Energy Section — direct VStack so NSPopover never collapses it
+            VStack(spacing: 5) {
+                HStack {
+                    Text(processHeaderLeft)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    Spacer()
+                    Text(processHeaderRight)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                }
+                .padding(.horizontal, 4)
+
+                if sortedProcesses.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Sampling live processes…")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 72)
+                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                } else {
+                    VStack(spacing: 3.5) {
+                        ForEach(sortedProcesses) { proc in
+                            MenuBarProcessRow(
+                                process: proc,
+                                metricText: {
+                                    switch activeTab {
+                                    case .battery:
+                                        return String(format: "%.1f", proc.energyImpact)
+                                    case .ram, .disk:
+                                        return OrbitFormat.memoryBytes(proc.memoryBytes)
+                                    case .cpu, .network, .gpu:
+                                        return String(format: "%.1f%%", proc.cpuPercent)
+                                    }
+                                }(),
+                                isConfirming: confirmingPID == proc.id,
+                                onRequestConfirm: {
+                                    confirmingPID = (confirmingPID == proc.id) ? nil : proc.id
+                                },
+                                onCancel: {
+                                    confirmingPID = nil
+                                },
+                                onQuit: { force in
+                                    confirmingPID = nil
+                                    model.terminateProcess(proc, force: force)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Footer
+            HStack(spacing: 8) {
+                Button {
+                    let target: NavigationSection = switch activeTab {
+                    case .cpu, .ram, .gpu: .systemMonitor
+                    case .battery: .battery
+                    case .network: .network
+                    case .disk: .storage
+                    }
+                    onOpenWindow(target)
+                } label: {
+                    Text("Open Orbit")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
+                }
+                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Text("Quit")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                }
+                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(width: 340)
+        .fixedSize(horizontal: true, vertical: true)
+        .background(OrbitColors.cardSurface(scheme))
+        .preferredColorScheme(appearanceMode.preferredColorScheme)
+    }
+
+    private func shortTabLabel(_ tab: MenuBarPopoverTab) -> String {
+        if visibleTabs.count >= 5 {
+            switch tab {
+            case .cpu: return "CPU"
+            case .ram: return "RAM"
+            case .battery: return "Bat"
+            case .network: return "Net"
+            case .disk: return "Disk"
+            case .gpu: return "GPU"
+            }
+        }
+        return tab.rawValue
+    }
+
+    // MARK: - CPU Hero Card (`OrbitMenuCPU.html`)
+
+    private var cpuHeroCard: some View {
+        let cpu = model.snapshot.cpu
+        let warm = model.snapshot.isWarm
+        return VStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(warm ? OrbitFormat.percent(cpu.total) : "…")
+                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .monospacedDigit()
+                Spacer()
+                Text("\(model.hostInfo.physicalCoreCount)-core · \(model.hostInfo.chipName)")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    .lineLimit(1)
+            }
+
+            miniBarHistory(values: cpuBars, activeColor: OrbitColors.periwinkle(scheme))
+
+            HStack {
+                Text("System \(warm ? OrbitFormat.percent(cpu.system) : "—")")
+                Spacer()
+                Text("User \(warm ? OrbitFormat.percent(cpu.user) : "—")")
+                Spacer()
+                Text("Idle \(warm ? OrbitFormat.percent(cpu.idle) : "—")")
+            }
+            .font(.system(size: 11.5).monospacedDigit())
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - RAM Hero Card (`OrbitMenuRAM.html`)
+
+    private var ramHeroCard: some View {
+        let mem = model.snapshot.memory
+        let total = Double(max(mem.physicalBytes, 1))
+        let appFrac = min(max(Double(mem.appMemoryBytes) / total, 0.04), 1.0)
+        let wiredFrac = min(max(Double(mem.wiredBytes) / total, 0.04), max(0.04, 1.0 - appFrac))
+        let compFrac = min(max(Double(mem.compressedBytes) / total, 0.03), max(0.03, 1.0 - appFrac - wiredFrac))
+        let freeFrac = max(0.03, 1.0 - appFrac - wiredFrac - compFrac)
+
+        let badgeColor: Color = switch mem.pressure {
+        case .normal: OrbitColors.lime(scheme)
+        case .warning: OrbitColors.warning(scheme)
+        case .critical: OrbitColors.danger(scheme)
+        case .unknown: OrbitColors.surfaceMuted(scheme)
+        }
+        let badgeInk: Color = mem.pressure == .critical ? .white : OrbitColors.onLimeInk
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(OrbitFormat.percent(mem.utilization))
+                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                    Text(OrbitFormat.memoryBytes(mem.usedBytes))
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .monospacedDigit()
+                }
+                Spacer()
+                Text(mem.pressure.rawValue)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(badgeInk)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(badgeColor, in: Capsule())
+            }
+
+            GeometryReader { proxy in
+                let w = max(1, proxy.size.width - 12)
+                HStack(spacing: 4) {
+                    Capsule().fill(OrbitColors.periwinkle(scheme)).frame(width: w * appFrac)
+                    Capsule().fill(OrbitColors.warning(scheme)).frame(width: w * wiredFrac)
+                    Capsule().fill(OrbitColors.signal(scheme)).frame(width: w * compFrac)
+                    Capsule().fill(OrbitColors.surfaceMuted(scheme)).frame(width: w * freeFrac)
+                }
+            }
+            .frame(height: 10)
+
+            HStack {
+                Text("App \(OrbitFormat.memoryBytes(mem.appMemoryBytes))")
+                Spacer()
+                Text("Wired \(OrbitFormat.memoryBytes(mem.wiredBytes))")
+                Spacer()
+                Text("Swap \(OrbitFormat.memoryBytes(mem.swapUsedBytes))")
+            }
+            .font(.system(size: 11.5).monospacedDigit())
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Battery Hero Card (`OrbitMenuBattery.html`)
+
+    private var batteryHeroCard: some View {
+        let bat = model.snapshot.battery
+        let frac = min(max(bat.chargeFraction ?? 1.0, 0), 1)
+        let stateLabel = bat.hasInternalBattery ? bat.chargingState.rawValue : "AC Power"
+        let pillBg: Color = bat.isLowPowerModeEnabled ? OrbitColors.warning(scheme) : OrbitColors.lime(scheme)
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(bat.chargeFraction.map { OrbitFormat.percent($0) } ?? "AC")
+                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                    Text(bat.powerSource.rawValue)
+                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                }
+                Spacer()
+                Text(bat.isLowPowerModeEnabled ? "Low Power" : stateLabel)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(OrbitColors.onLimeInk)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(pillBg, in: Capsule())
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(OrbitColors.surfaceMuted(scheme))
+                    Capsule()
+                        .fill(frac <= 0.20 ? OrbitColors.danger(scheme) : OrbitColors.accent(scheme))
+                        .frame(width: max(8, proxy.size.width * frac))
+                }
+            }
+            .frame(height: 10)
+
+            HStack(spacing: 12) {
+                vitalColumn("Health", bat.maxCapacityPercent.map { "\($0)%" } ?? "—")
+                Spacer()
+                vitalColumn("Cycles", bat.cycleCount.map { "\($0)" } ?? "—")
+                Spacer()
+                vitalColumn(batteryThirdLabel(bat), batteryThirdValue(bat))
+            }
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Network Hero Card (`OrbitMenuNetwork.html`)
+
+    private var networkHeroCard: some View {
+        let net = model.snapshot.network
+        let primaryIP = net.interfaces.first(where: { $0.isPrimary })?.ipv4Address ?? "—"
+        let isOnline = net.connectionState == .connected
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center) {
+                Text(net.connectionState.rawValue)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(OrbitColors.onLimeInk)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(isOnline ? OrbitColors.lime(scheme) : OrbitColors.warning(scheme), in: Capsule())
+                Spacer()
+                Text("\(net.primaryKind.rawValue)\(net.primaryInterface.map { " (\($0))" } ?? "")")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    .lineLimit(1)
+            }
+
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Download")
+                        .font(.system(size: 11))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    Text(net.isWarm ? OrbitFormat.byteRate(net.downloadBytesPerSecond) : "…")
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Upload")
+                        .font(.system(size: 11))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    Text(net.isWarm ? OrbitFormat.byteRate(net.uploadBytesPerSecond) : "…")
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            miniBarHistory(values: networkBars, activeColor: OrbitColors.signal(scheme), alternateColor: OrbitColors.periwinkle(scheme))
+
+            HStack {
+                Text(primaryIP)
+                Spacer()
+                Text("↓ \(OrbitFormat.diskBytes(net.sessionDownloadedBytes)) · ↑ \(OrbitFormat.diskBytes(net.sessionUploadedBytes))")
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+            .monospacedDigit()
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Disk Hero Card (`OrbitMenuDisk.html`)
+
+    private var diskHeroCard: some View {
+        let vol = model.snapshot.diskVolume
+        let util = min(max(vol.utilization, 0), 1)
+        let freePct = vol.totalBytes > 0 ? OrbitFormat.percent(1.0 - util) : "—"
+        let badgeBg: Color = util >= 0.90 ? OrbitColors.danger(scheme) : (util >= 0.78 ? OrbitColors.warning(scheme) : OrbitColors.lime(scheme))
+        let badgeInk: Color = util >= 0.90 ? .white : OrbitColors.onLimeInk
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(vol.totalBytes > 0 ? OrbitFormat.percent(util) : "—")
+                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                    Text("\(OrbitFormat.diskBytes(vol.usedBytes)) / \(OrbitFormat.diskBytes(vol.totalBytes))")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer()
+                Text("\(freePct) free")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(badgeInk)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3.5)
+                    .background(badgeBg, in: Capsule())
+            }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(OrbitColors.surfaceMuted(scheme))
+                    Capsule()
+                        .fill(util >= 0.90 ? OrbitColors.danger(scheme) : OrbitColors.signal(scheme))
+                        .frame(width: max(8, proxy.size.width * util))
+                }
+            }
+            .frame(height: 10)
+
+            HStack {
+                Text(vol.volumeName)
+                    .lineLimit(1)
+                Spacer()
+                Text("Free \(OrbitFormat.diskBytes(vol.availableBytes))")
+                    .monospacedDigit()
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - GPU Hero Card (`OrbitMenuGPU.html`)
+
+    private var gpuHeroCard: some View {
+        let gpu = model.snapshot.gpu
+        let memText = gpu.inUseSystemMemoryBytes.map { OrbitFormat.memoryBytes($0) } ?? "—"
+
+        return VStack(spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(gpu.utilization.map { OrbitFormat.percent($0) } ?? "N/A")
+                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .monospacedDigit()
+                Spacer()
+                Text(gpu.name ?? "Public API unavailable")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            miniBarHistory(values: gpuBars, activeColor: OrbitColors.signal(scheme), alternateColor: OrbitColors.periwinkle(scheme))
+
+            HStack {
+                Text("Render \(gpu.rendererUtilization.map { OrbitFormat.percent($0) } ?? "—")")
+                Spacer()
+                Text("Tiler \(gpu.tilerUtilization.map { OrbitFormat.percent($0) } ?? "—")")
+                Spacer()
+                Text("In-use \(memText)")
+            }
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+        }
+        .padding(13)
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // MARK: - Shared Helpers
+
+    private func miniBarHistory(values: [Double], activeColor: Color, alternateColor: Color? = nil) -> some View {
+        HStack(alignment: .bottom, spacing: 5) {
+            ForEach(0..<12, id: \.self) { index in
+                let val = index < values.count ? values[index] : 0
+                let barH = max(5, CGFloat(min(max(val, 0), 1)) * 28 + 4)
+                let color: Color = {
+                    if val <= 0.001 || index < 2 {
+                        return OrbitColors.surfaceMuted(scheme)
+                    }
+                    if let alternateColor, index % 3 == 2 {
+                        return alternateColor
+                    }
+                    return activeColor
+                }()
+                Capsule()
+                    .fill(color)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: barH)
+            }
+        }
+        .frame(height: 32, alignment: .bottom)
+    }
+
+    private func batteryThirdLabel(_ bat: BatteryReading) -> String {
+        switch bat.chargingState {
+        case .charging: "To full"
+        case .discharging: "Remaining"
+        case .charged, .onHold, .unknown: "Status"
+        case .noBattery: "Source"
+        }
+    }
+
+    private func batteryThirdValue(_ bat: BatteryReading) -> String {
+        switch bat.chargingState {
+        case .charging, .discharging:
+            return bat.timeRemainingMinutes.flatMap { $0 > 0 ? OrbitFormat.minutesDuration($0) : nil } ?? "Calc…"
+        case .charged:
+            return "Full"
+        case .onHold:
+            return "On hold"
+        case .noBattery:
+            return "AC"
+        case .unknown:
+            return bat.powerSource.rawValue
+        }
+    }
+
+    private func vitalColumn(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(OrbitColors.secondaryInk(scheme))
+            Text(value)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .foregroundStyle(OrbitColors.primaryInk(scheme))
+                .monospacedDigit()
+        }
+    }
+}
+
+/// Process row styled faithfully after Stitch + Stats.app with hover-to-kill `✕` button
+/// and inline confirmation (`Quit` | `Force` | `Cancel`) so the popover never jumps closed.
+private struct MenuBarProcessRow: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isHovering = false
+
+    let process: ProcessRecord
+    let metricText: String
+    let isConfirming: Bool
+    let onRequestConfirm: () -> Void
+    let onCancel: () -> Void
+    let onQuit: (Bool) -> Void
+
+    private var appIcon: NSImage? {
+        ProcessActionService.icon(for: process.id)
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let appIcon {
+                Image(nsImage: appIcon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 16, height: 16)
+            } else {
+                Image(systemName: "gearshape.2")
+                    .font(.system(size: 11))
+                    .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                    .frame(width: 16, height: 16)
+            }
+
+            Text(process.name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(OrbitColors.primaryInk(scheme))
+                .lineLimit(1)
+                .truncationMode(.tail)
+
+            Spacer(minLength: 4)
+
+            if isConfirming {
+                HStack(spacing: 4) {
+                    Button("Quit") { onQuit(false) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(OrbitColors.danger(scheme), in: Capsule())
+
+                    Button("Force") { onQuit(true) }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(OrbitColors.danger(scheme))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(OrbitColors.danger(scheme).opacity(0.14), in: Capsule())
+
+                    Button {
+                        onCancel()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            .frame(width: 18, height: 18)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Text(metricText)
+                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .monospacedDigit()
+
+                if process.isProtected {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                        .frame(width: 22, height: 22)
+                        .help("Protected system process")
+                        .accessibilityLabel("\(process.name) is protected")
+                } else {
+                    Button(action: onRequestConfirm) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(isHovering ? .white : OrbitColors.secondaryInk(scheme))
+                            .frame(width: 22, height: 22)
+                            .background(
+                                isHovering ? OrbitColors.danger(scheme) : Color.clear,
+                                in: Circle()
+                            )
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Quit \(process.name)")
+                    .accessibilityLabel("Quit \(process.name)")
+                }
+            }
+        }
+        .padding(.horizontal, 9)
+        .frame(height: 28)
+        .background(
+            isHovering
+                ? OrbitColors.surfaceMuted(scheme).opacity(0.75)
+                : OrbitColors.subtleWell(scheme),
+            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+        )
+        .onHover { isHovering = $0 }
+    }
+}

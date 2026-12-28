@@ -1,0 +1,42 @@
+# macOS & Xcode
+.DS_Store
+DerivedData/
+*.xcuserstate
+*.xcuserdata/
+
+# SwiftPM & build outputs
+.build/
+.swiftpm/
+ORBIT.dmg
+*.dmg
+
+# Reference archive (never commit)
+Reference/
+
+# Local Stitch prototype exports
+html/
+screens/
+
+# Secrets, API keys & license signing keys
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.mobileprovision
+secrets.json
+Secrets.plist
+license-private.*
+private-key.*
+
+# Local databases & caches
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# Local agent / tool state
+.agents/
+.impeccable/
+.gemini/
+skills-lock.json
