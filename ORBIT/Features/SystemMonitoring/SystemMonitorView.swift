@@ -235,7 +235,7 @@ struct SystemMonitorView: View {
                                     if let inUse = gpu.inUseSystemMemoryBytes { MemoryRow("In-use system memory", OrbitFormat.memoryBytes(inUse)) }
                                     if let recMax = gpu.recommendedMaxWorkingSetBytes { MemoryRow("Recommended max working set", OrbitFormat.memoryBytes(recMax)) }
                                 } else {
-                                    Text("GPU telemetry is unavailable from public APIs on this configuration. ORBIT never fabricates GPU readings or substitutes CPU values.")
+                                    Text("GPU telemetry is unavailable from public APIs on this configuration. Orbit never fabricates GPU readings or substitutes CPU values.")
                                         .font(OrbitTypography.caption)
                                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                 }

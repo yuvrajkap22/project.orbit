@@ -30,12 +30,8 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack {
-            // Native frosted glass window base
-            if reduceTransparency {
-                OrbitColors.windowCanvas(scheme)
-            } else {
-                VisualEffectBackground(material: .hudWindow, blendingMode: .behindWindow, state: .active)
-            }
+            // Flat Orbit Bento solid surface (no glassmorphism/blur)
+            OrbitColors.cardSurface(scheme)
 
             // Signature ORBIT ambient orbital rings (subtle, unmistakably ORBIT — never generic grey)
             OrbitAmbientBackdrop(rotation: orbitalRotation, page: page)
@@ -63,7 +59,7 @@ struct OnboardingView: View {
                             .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.08), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Close onboarding and open ORBIT")
+                    .accessibilityLabel("Close onboarding and open Orbit")
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 20)

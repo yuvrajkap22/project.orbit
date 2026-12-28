@@ -18,11 +18,7 @@ struct UpdateToastView: View {
 
     var body: some View {
         ZStack {
-            if reduceTransparency {
-                OrbitColors.cardSurface(scheme)
-            } else {
-                VisualEffectBackground(material: .popover, blendingMode: .behindWindow, state: .active, cornerRadius: 16)
-            }
+            OrbitColors.cardSurface(scheme)
 
             VStack(spacing: 0) {
                 // Header row

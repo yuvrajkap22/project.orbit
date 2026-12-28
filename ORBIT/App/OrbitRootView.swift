@@ -108,7 +108,7 @@ struct OrbitRootView: View {
                     .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Go to ORBIT Overview")
+                .accessibilityLabel("Go to Orbit Overview")
 
                 // Primary 2-section switcher (`System`, `Monitor`) — Switcher & Window Management live as toggles in Settings
                 HStack(spacing: 2) {

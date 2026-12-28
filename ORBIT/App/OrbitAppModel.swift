@@ -518,7 +518,7 @@ final class OrbitAppModel: ObservableObject {
 
     func terminateProcess(_ record: ProcessRecord, force: Bool) {
         guard !record.isProtected else {
-            lastError = "\(record.name) is protected and cannot be terminated by ORBIT."
+            lastError = "\(record.name) is protected and cannot be terminated by Orbit."
             return
         }
         guard ProcessActionService.terminate(pid: record.id, force: force) else {

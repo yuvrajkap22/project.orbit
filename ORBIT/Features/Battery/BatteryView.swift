@@ -139,7 +139,7 @@ struct BatteryView: View {
                 OrbitGroupedSection("Keep Awake") {
                     OrbitSettingsRow(
                         title: "Prevent sleep",
-                        subtitle: "Uses macOS IOPMAssertion and releases automatically when ORBIT quits or the timer ends.",
+                        subtitle: "Uses macOS IOPMAssertion and releases automatically when Orbit quits or the timer ends.",
                         symbol: "moon.zzz",
                         symbolTint: OrbitColors.controlAccent
                     ) {

@@ -171,7 +171,7 @@ struct WindowSwitcherView: View {
                         symbol: "macwindow",
                         title: "No matching windows",
                         message: query.isEmpty
-                            ? "Open another application window to see it listed here. ORBIT excludes itself automatically."
+                            ? "Open another application window to see it listed here."
                             : "No windows match “\(query)”."
                     )
                     Spacer()

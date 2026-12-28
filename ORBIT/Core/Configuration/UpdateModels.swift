@@ -114,7 +114,7 @@ public enum OrbitReleaseHistory {
         OrbitReleaseNotes(
             version: version,
             dateLabel: "29 December 2026",
-            headline: "Dedicated ⌥ Tab section, cleaner dashboard, and v1.1.2 polish.",
+            headline: "Orbit Bento UI audit, zero-space clipboard drawer, and v1.1.5 polish.",
             highlights: [
                 "Added dedicated ⌥ Tab sidebar section with animated Horizontal Strip, Compact Grid, and Vertical List layout previews.",
                 "Added App icons vs. Live thumbnails toggle, hotkey picker, optional ⌘+Tab replacement, sorting, display placement, and excluded apps.",

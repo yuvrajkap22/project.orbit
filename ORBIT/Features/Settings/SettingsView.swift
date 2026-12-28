@@ -378,7 +378,7 @@ private struct SettingsDetail: View {
             OrbitGroupedSection("Visibility & Style") {
                 OrbitSettingsRow(
                     title: "Show live usage in menu bar",
-                    subtitle: "Disable to keep CPU, memory, and network hidden behind the ORBIT icon."
+                    subtitle: "Disable to keep CPU, memory, and network hidden behind the Orbit icon."
                 ) {
                     Toggle(
                         "Show live usage",

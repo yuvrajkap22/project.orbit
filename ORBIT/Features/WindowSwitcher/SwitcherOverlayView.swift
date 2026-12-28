@@ -98,10 +98,10 @@ struct SwitcherOverlayView: View {
             .frame(width: dockContentWidth)
             .background(
                 OrbitColors.cardSurface(scheme),
-                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                in: RoundedRectangle(cornerRadius: 28, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
             }
         }
