@@ -153,7 +153,7 @@ enum DiskAnalyzerService {
             throw NSError(
                 domain: "com.orbit.disk",
                 code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "ORBIT blocked removal of “\(item.name)” because it is outside user-safe cleanup folders."]
+                userInfo: [NSLocalizedDescriptionKey: "Orbit blocked removal of “\(item.name)” because it is outside user-safe cleanup folders."]
             )
         }
         let url = URL(fileURLWithPath: item.path)
@@ -162,7 +162,7 @@ enum DiskAnalyzerService {
             throw NSError(
                 domain: "com.orbit.disk",
                 code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "ORBIT does not delete symbolic links automatically."]
+                userInfo: [NSLocalizedDescriptionKey: "Orbit does not delete symbolic links automatically."]
             )
         }
         var resultingURL: NSURL?

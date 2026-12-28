@@ -152,7 +152,7 @@ struct AltTabView: View {
                                     model.updateSwitcherConfig(updated)
                                 }
 
-                                altTabPillMenu(config.hotkeyPreset.displayName) {
+                                OrbitPillMenu(config.hotkeyPreset.displayName) {
                                     ForEach(SwitcherHotkeyPreset.allCases) { preset in
                                         Button(preset.displayName) {
                                             var updated = config
@@ -216,7 +216,7 @@ struct AltTabView: View {
 
                         OrbitRowDivider()
                         OrbitSettingsRow(title: "Default mode") {
-                            altTabPillMenu(config.defaultMode.rawValue) {
+                            OrbitPillMenu(config.defaultMode.rawValue) {
                                 ForEach(SwitcherMode.allCases) { mode in
                                     Button(mode.rawValue) {
                                         var updated = config
@@ -229,7 +229,7 @@ struct AltTabView: View {
 
                         OrbitRowDivider()
                         OrbitSettingsRow(title: "Sort order") {
-                            altTabPillMenu(config.sortOrder.rawValue) {
+                            OrbitPillMenu(config.sortOrder.rawValue) {
                                 ForEach(SwitcherSortOrder.allCases) { order in
                                     Button(order.rawValue) {
                                         var updated = config
@@ -242,7 +242,7 @@ struct AltTabView: View {
 
                         OrbitRowDivider()
                         OrbitSettingsRow(title: "Show on display") {
-                            altTabPillMenu(config.monitorPlacement.rawValue) {
+                            OrbitPillMenu(config.monitorPlacement.rawValue) {
                                 ForEach(SwitcherMonitorPlacement.allCases) { place in
                                     Button(place.rawValue) {
                                         var updated = config
@@ -273,7 +273,7 @@ struct AltTabView: View {
 
                         OrbitRowDivider()
                         OrbitSettingsRow(title: "Thumbnail size") {
-                            altTabPillMenu(config.thumbnailSize.rawValue) {
+                            OrbitPillMenu(config.thumbnailSize.rawValue) {
                                 ForEach(SwitcherThumbnailSize.allCases) { size in
                                     Button(size.rawValue) {
                                         var updated = config
@@ -286,7 +286,7 @@ struct AltTabView: View {
 
                         OrbitRowDivider()
                         OrbitSettingsRow(title: "Item spacing") {
-                            altTabPillMenu(config.itemSpacing.rawValue) {
+                            OrbitPillMenu(config.itemSpacing.rawValue) {
                                 ForEach(SwitcherItemSpacing.allCases) { spacing in
                                     Button(spacing.rawValue) {
                                         var updated = config
@@ -360,7 +360,7 @@ struct AltTabView: View {
     }
 
     private func bentoSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
@@ -369,37 +369,12 @@ struct AltTabView: View {
             content()
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
+                        .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
                 }
         }
-    }
-
-    private func altTabPillMenu<Content: View>(_ label: String, @ViewBuilder content: @escaping () -> Content) -> some View {
-        Menu {
-            content()
-        } label: {
-            HStack(spacing: 6) {
-                Text(label)
-                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(OrbitColors.primaryInk(scheme))
-                    .monospacedDigit()
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(OrbitColors.subtleWell(scheme), in: Capsule())
-            .overlay {
-                Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
     }
 }
 
@@ -616,14 +591,11 @@ private struct FlowWrapChips: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 4)
-                    Button {
-                        onRemove(bid)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 9.5, weight: .bold))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                    }
-                    .buttonStyle(.plain)
+                    OrbitCloseCircleButton(
+                        action: { onRemove(bid) },
+                        accessibilityLabel: "Remove \(bid) from exclusions",
+                        helpText: "Remove \(bid)"
+                    )
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

@@ -199,7 +199,7 @@ final class KeepAwakeController: ObservableObject {
         let assertionType = (preventDisplaySleep
             ? kIOPMAssertionTypePreventUserIdleDisplaySleep
             : kIOPMAssertionTypePreventUserIdleSystemSleep) as CFString
-        let reason = "ORBIT Keep Awake (\(duration.rawValue))" as CFString
+        let reason = "Orbit Keep Awake (\(duration.rawValue))" as CFString
 
         var createdID: IOPMAssertionID = 0
         let status = IOPMAssertionCreateWithName(assertionType, IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &createdID)

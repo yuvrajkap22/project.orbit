@@ -164,7 +164,7 @@ public struct WindowSwitcherConfiguration: Equatable, Codable, Sendable {
     public var hotkeyPreset: SwitcherHotkeyPreset
     public var enableGlobalHotkey: Bool
     /// Optional Accessibility-gated `CGEventTap` intercepting system `⌘ + Tab` / `⌘ + ⇧ + Tab`.
-    /// Defaults to `false` so ORBIT never hijacks system shortcuts without explicit user opt-in.
+    /// Defaults to `false` so Orbit never hijacks system shortcuts without explicit user opt-in.
     public var replaceCommandTab: Bool
     public var layout: SwitcherLayoutStyle
     public var listWidth: SwitcherListWidth
@@ -187,7 +187,7 @@ public struct WindowSwitcherConfiguration: Equatable, Codable, Sendable {
         itemSpacing: .regular,
         sortOrder: .recentlyUsed,
         monitorPlacement: .pointerDisplay,
-        showWindowThumbnails: true,
+        showWindowThumbnails: false,
         includeOffScreenWindows: true,
         excludedBundleIdentifiers: []
     )

@@ -24,26 +24,25 @@ struct UpdateToastView: View {
                 // Header row
                 HStack(spacing: 12) {
                     OrbitMark(size: 44, style: .appBadge)
-                        .shadow(color: .black.opacity(0.16), radius: 6, y: 2)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.titleText)
                             .font(.system(size: 13.5, weight: .semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(OrbitColors.primaryInk(scheme))
                             .lineLimit(1)
                         Text(notice.headline)
                             .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.vertical, 16)
 
                 Rectangle()
-                    .fill(Color.primary.opacity(scheme == .dark ? 0.12 : 0.09))
-                    .frame(height: 0.75)
+                    .fill(OrbitColors.hairline(scheme))
+                    .frame(height: 1)
 
                 // Footer action strip
                 HStack(spacing: 0) {
@@ -61,8 +60,8 @@ struct UpdateToastView: View {
                     .buttonStyle(ToastButtonStyle())
 
                     Rectangle()
-                        .fill(Color.primary.opacity(scheme == .dark ? 0.11 : 0.08))
-                        .frame(width: 0.75, height: 20)
+                        .fill(OrbitColors.hairline(scheme))
+                        .frame(width: 1, height: 20)
 
                     if case .updateAvailable(let downloadURL) = notice.kind, let url = downloadURL, let onPrimaryAction {
                         Button {
@@ -97,11 +96,12 @@ struct UpdateToastView: View {
                 .frame(height: 40)
             }
         }
-        .frame(width: 340, height: 118)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(width: 340)
+        .frame(minHeight: 118)
+        .clipShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.primary.opacity(scheme == .dark ? 0.18 : 0.12), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
+                .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
         }
         .preferredColorScheme(OrbitAppearanceMode.from(storedValue: appearance).preferredColorScheme)
     }

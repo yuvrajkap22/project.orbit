@@ -3,12 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleDisplayName</key><string>ORBIT</string>
+    <key>CFBundleDisplayName</key><string>Orbit</string>
     <key>CFBundleExecutable</key><string>Orbit</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleIdentifier</key><string>com.orbit.utility</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>ORBIT</string>
+    <key>CFBundleName</key><string>Orbit</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.1.5</string>
     <key>CFBundleVersion</key><string>4</string>
@@ -17,7 +17,7 @@
     <key>LSRequiresNativeExecution</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>ORBITUpdateFeedURL</key><string>https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json</string>
-    <key>NSAccessibilityUsageDescription</key><string>ORBIT uses Accessibility only when you enable individual window raising, window closing, or optional Cmd+Tab replacement.</string>
-    <key>NSScreenCaptureUsageDescription</key><string>ORBIT uses Screen Recording only when you enable window titles and live thumbnails inside the Window Switcher.</string>
+    <key>NSAccessibilityUsageDescription</key><string>Orbit uses Accessibility only when you enable individual window raising, window closing, or optional Cmd+Tab replacement.</string>
+    <key>NSScreenCaptureUsageDescription</key><string>Orbit uses Screen Recording only when you enable window titles and live thumbnails inside the Window Switcher.</string>
 </dict>
 </plist>

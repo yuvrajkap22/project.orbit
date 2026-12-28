@@ -27,13 +27,13 @@ struct SwitcherOverlayView: View {
     }
 
     private var microAnimation: Animation {
-        .timingCurve(0.23, 1, 0.32, 1, duration: max(0.08, 0.14 * speedScale))
+        .timingCurve(0.22, 1, 0.36, 1, duration: max(0.08, 0.15 * speedScale))
     }
 
     private var exitAnimation: Animation {
         reduceMotion
             ? .linear(duration: 0.04)
-            : .timingCurve(0.23, 1, 0.32, 1, duration: max(0.05, 0.085 * speedScale))
+            : .timingCurve(0.22, 1, 0.36, 1, duration: max(0.05, 0.085 * speedScale))
     }
 
     var body: some View {
@@ -102,7 +102,7 @@ struct SwitcherOverlayView: View {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                    .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
             }
         }
         .padding(12)
@@ -233,12 +233,15 @@ struct SwitcherOverlayView: View {
         if controller.activeMode == .applications {
             let app = controller.filteredApps[index]
             let count = controller.windowCount(for: app)
+            let stats = controller.resourceStats(for: app.id)
             BentoSwitcherTile(
                 icon: app.icon,
                 title: app.name,
                 subtitle: count > 0 ? OrbitFormat.count(count, singular: "window") : (app.isHidden ? "Hidden" : "Running"),
                 thumbnail: controller.primaryThumbnail(for: app),
                 shortcut: shortcut,
+                memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
+                cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected,
                 width: width,
                 previewHeight: previewHeight
@@ -247,12 +250,15 @@ struct SwitcherOverlayView: View {
             }
         } else {
             let win = controller.filteredWindows[index]
+            let stats = controller.resourceStats(for: win.descriptor.pid)
             BentoSwitcherTile(
                 icon: win.appIcon,
                 title: win.descriptor.displayTitle,
                 subtitle: win.descriptor.appName,
                 thumbnail: controller.shouldShowThumbnails ? controller.thumbnails[win.id] : nil,
                 shortcut: shortcut,
+                memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
+                cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected,
                 width: width,
                 previewHeight: previewHeight
@@ -270,24 +276,30 @@ struct SwitcherOverlayView: View {
         if controller.activeMode == .applications {
             let app = controller.filteredApps[index]
             let count = controller.windowCount(for: app)
+            let stats = controller.resourceStats(for: app.id)
             BentoSwitcherListRow(
                 icon: app.icon,
                 title: app.name,
                 subtitle: count > 0 ? OrbitFormat.count(count, singular: "window") : (app.isHidden ? "Hidden" : "Running"),
                 thumbnail: controller.primaryThumbnail(for: app),
                 shortcut: shortcut,
+                memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
+                cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected
             ) {
                 controller.selectAndCommit(index: index)
             }
         } else {
             let win = controller.filteredWindows[index]
+            let stats = controller.resourceStats(for: win.descriptor.pid)
             BentoSwitcherListRow(
                 icon: win.appIcon,
                 title: win.descriptor.displayTitle,
                 subtitle: win.descriptor.appName,
                 thumbnail: controller.shouldShowThumbnails ? controller.thumbnails[win.id] : nil,
                 shortcut: shortcut,
+                memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
+                cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected
             ) {
                 controller.selectAndCommit(index: index)
@@ -323,11 +335,11 @@ struct SwitcherOverlayView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .frame(width: 360, height: 38)
         .background(OrbitColors.cardSurface(scheme), in: Capsule())
         .overlay {
-            Capsule().stroke(OrbitColors.primaryIndigo(scheme).opacity(0.65), lineWidth: 1.5)
+            Capsule().strokeBorder(OrbitColors.primaryIndigo(scheme), lineWidth: 1)
         }
     }
 
@@ -365,6 +377,8 @@ private struct BentoSwitcherTile: View {
     let subtitle: String
     let thumbnail: NSImage?
     let shortcut: String?
+    let memoryText: String?
+    let cpuText: String?
     let isSelected: Bool
     let width: CGFloat
     let previewHeight: CGFloat
@@ -416,18 +430,29 @@ private struct BentoSwitcherTile: View {
                         .padding(6)
                     }
 
-                    // Bottom-left app icon badge when live thumbnail is showing
-                    if thumbnail != nil, let icon {
+                    // Bottom row: app icon badge (when thumbnail shows) + optional real RAM pill
+                    if thumbnail != nil || memoryText != nil {
                         VStack {
                             Spacer()
-                            HStack {
-                                Image(nsImage: icon)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 24, height: 24)
-                                    .padding(3)
-                                    .background(OrbitColors.cardSurface(scheme).opacity(0.94), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                                Spacer()
+                            HStack(spacing: 4) {
+                                if thumbnail != nil, let icon {
+                                    Image(nsImage: icon)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 24, height: 24)
+                                        .padding(4)
+                                        .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                Spacer(minLength: 4)
+                                if let memoryText {
+                                    Text(memoryText)
+                                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                        .monospacedDigit()
+                                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                }
                             }
                         }
                         .padding(6)
@@ -436,40 +461,50 @@ private struct BentoSwitcherTile: View {
                 .frame(width: width - 20, height: previewHeight)
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                        .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
                 }
 
-                // Title & subtitle
+                // Title & subtitle (+ optional live CPU%)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.system(size: 12.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    HStack(spacing: 6) {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        if let cpuText {
+                            Text(cpuText)
+                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
+                                .lineLimit(1)
+                        }
+                    }
                 }
-                .padding(.horizontal, 3)
+                .padding(.horizontal, 4)
             }
             .padding(10)
             .frame(width: width)
             .background(
                 isSelected ? OrbitColors.primaryTint(scheme) : OrbitColors.subtleWell(scheme),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(
+                RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
+                    .strokeBorder(
                         isSelected
                             ? OrbitColors.primaryIndigo(scheme)
                             : (isHovering ? OrbitColors.periwinkle(scheme) : OrbitColors.hairline(scheme)),
                         lineWidth: isSelected ? 2 : 1
                     )
             }
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
@@ -487,6 +522,8 @@ private struct BentoSwitcherListRow: View {
     let subtitle: String
     let thumbnail: NSImage?
     let shortcut: String?
+    let memoryText: String?
+    let cpuText: String?
     let isSelected: Bool
     let action: () -> Void
 
@@ -530,34 +567,49 @@ private struct BentoSwitcherListRow: View {
                         }
                 }
 
+                if let memoryText {
+                    Text(memoryText)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                }
+
+                if let cpuText {
+                    Text(cpuText)
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
+                }
+
                 if let shortcut {
                     Text(shortcut)
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .monospacedDigit()
                         .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
                         .background(
                             isSelected ? OrbitColors.cardSurface(scheme) : OrbitColors.surfaceMuted(scheme).opacity(0.65),
-                            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                         )
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 60)
+            .frame(minHeight: 60)
             .background(
                 isSelected ? OrbitColors.primaryTint(scheme) : OrbitColors.subtleWell(scheme),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(
+                RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
+                    .strokeBorder(
                         isSelected
                             ? OrbitColors.primaryIndigo(scheme)
                             : (isHovering ? OrbitColors.periwinkle(scheme) : OrbitColors.hairline(scheme)),
                         lineWidth: isSelected ? 2 : 1
                     )
             }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }

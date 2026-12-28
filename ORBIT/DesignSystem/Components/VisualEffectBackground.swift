@@ -75,39 +75,3 @@ enum OrbitMenuBarRenderer {
         return image
     }
 }
-
-/// Native AppKit `NSVisualEffectView` wrapper giving popovers and standalone windows
-/// authentic macOS frosted translucency that automatically respects Reduce Transparency.
-struct VisualEffectBackground: NSViewRepresentable {
-    var material: NSVisualEffectView.Material = .popover
-    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
-    var state: NSVisualEffectView.State = .active
-    var emphasized: Bool = false
-    var cornerRadius: CGFloat = 0
-
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        configure(view)
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        configure(nsView)
-    }
-
-    private func configure(_ view: NSVisualEffectView) {
-        view.material = material
-        view.blendingMode = blendingMode
-        view.state = state
-        view.isEmphasized = emphasized
-        if cornerRadius > 0 {
-            view.wantsLayer = true
-            view.layer?.cornerRadius = cornerRadius
-            view.layer?.cornerCurve = .continuous
-            view.layer?.masksToBounds = true
-        } else {
-            view.layer?.cornerRadius = 0
-            view.layer?.masksToBounds = false
-        }
-    }
-}

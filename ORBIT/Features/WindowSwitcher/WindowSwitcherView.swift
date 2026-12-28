@@ -41,22 +41,22 @@ struct WindowSwitcherView: View {
 
                 Spacer(minLength: 16)
 
-                Picker("View mode", selection: $model.switcherMode) {
-                    ForEach(SwitcherMode.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 204)
+                HStack(spacing: 12) {
+                    OrbitSegmentedPills(
+                        selection: $model.switcherMode,
+                        options: SwitcherMode.allCases.map { ($0, $0.rawValue) }
+                    )
 
-                Button {
-                    model.previewSwitcherOverlay(mode: model.switcherMode)
-                } label: {
-                    Label("Preview", systemImage: "rectangle.on.rectangle")
-                        .lineLimit(1)
+                    Button {
+                        model.previewSwitcherOverlay(mode: model.switcherMode)
+                    } label: {
+                        Label("Preview", systemImage: "rectangle.on.rectangle")
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(OrbitSecondaryButtonStyle())
+                    .fixedSize()
+                    .help("Open an interactive preview of the switcher overlay")
                 }
-                .buttonStyle(OrbitSecondaryButtonStyle())
-                .fixedSize()
-                .help("Open an interactive preview of the switcher overlay")
             }
 
             // Compact grouped status + search strip
@@ -301,18 +301,17 @@ private struct ApplicationTile: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 28, height: 28)
-                                .shadow(color: .black.opacity(0.30), radius: 5, y: 2)
                                 .padding(8)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(OrbitColors.hairline(scheme), lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
                     }
 
                 HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1.5) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(app.name)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
@@ -327,21 +326,20 @@ private struct ApplicationTile: View {
                     if isHovering {
                         OrbitPill(title: "Switch", tint: OrbitColors.controlAccent)
                     } else if app.isHidden {
-                        OrbitPill(title: "Hidden", tint: OrbitColors.tertiaryInk(scheme))
+                        OrbitPill(title: "Hidden", tint: OrbitColors.secondaryInk(scheme))
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .background(
                 OrbitColors.groupedSurface(scheme),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(isHovering ? OrbitColors.controlAccent.opacity(0.65) : OrbitColors.hairline(scheme), lineWidth: isHovering ? 1.25 : 1)
+                RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
+                    .strokeBorder(isHovering ? OrbitColors.controlAccent : OrbitColors.hairline(scheme), lineWidth: isHovering ? 1.5 : 1)
             }
-            .shadow(color: isHovering ? .black.opacity(scheme == .dark ? 0.28 : 0.08) : .clear, radius: 10, y: 4)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(TilePressStyle(reduceMotion: reduceMotion))
         .onHover { isHovering = $0 }
@@ -384,18 +382,17 @@ private struct WindowPreviewTile: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 26, height: 26)
-                                .shadow(color: .black.opacity(0.32), radius: 5, y: 2)
                                 .padding(8)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(OrbitColors.hairline(scheme), lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
                     }
 
                 HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1.5) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(window.descriptor.displayTitle)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
@@ -410,21 +407,20 @@ private struct WindowPreviewTile: View {
                     if isHovering {
                         OrbitPill(title: "Switch", tint: OrbitColors.controlAccent)
                     } else if !window.descriptor.isOnScreen {
-                        OrbitPill(title: "Space", tint: OrbitColors.tertiaryInk(scheme))
+                        OrbitPill(title: "Space", tint: OrbitColors.secondaryInk(scheme))
                     }
                 }
             }
-            .padding(10)
+            .padding(12)
             .background(
                 OrbitColors.groupedSurface(scheme),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(isHovering ? OrbitColors.controlAccent.opacity(0.65) : OrbitColors.hairline(scheme), lineWidth: isHovering ? 1.25 : 1)
+                RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
+                    .strokeBorder(isHovering ? OrbitColors.controlAccent : OrbitColors.hairline(scheme), lineWidth: isHovering ? 1.5 : 1)
             }
-            .shadow(color: isHovering ? .black.opacity(scheme == .dark ? 0.28 : 0.08) : .clear, radius: 10, y: 4)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(TilePressStyle(reduceMotion: reduceMotion))
         .onHover { isHovering = $0 }

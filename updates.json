@@ -1,11 +1,11 @@
 {
-  "version": "1.1.2",
-  "headline": "Orbit v1.1.2 — Dedicated ⌥ Tab Section",
+  "version": "1.1.5",
+  "headline": "Orbit v1.1.5 — Brand Polish & Release",
   "releaseNotes": [
-    "Added dedicated ⌥ Tab sidebar section with animated Horizontal Strip, Compact Grid, and Vertical List preview cards",
-    "Added App Icons vs Live Thumbnails toggle, hotkey picker, ⌘ + Tab replacement, sort order, monitor placement, and excluded apps",
-    "Removed Switch windows button and ⌥ Tab HUD toggle from the main Overview dashboard to keep it focused on CPU & RAM",
-    "Updated in-app Release Notes and live update feed verification"
+    "Unified Orbit display name and Orbit Bento styling across app, menu bar, switcher, and controls",
+    "Added About This Mac section in Settings → About and removed Overview chip pill",
+    "Removed top-bar Open Switcher button; ⌥ Tab lives in its own sidebar section",
+    "Custom Orbit Bento Finder DMG installer artwork"
   ],
   "publishedAt": "2026-12-29",
   "downloadURL": "https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg"

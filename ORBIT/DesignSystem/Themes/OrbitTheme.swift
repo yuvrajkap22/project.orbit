@@ -7,17 +7,17 @@ enum OrbitTheme {
     static let accent = OrbitColors.brandTeal
     static let signal = OrbitColors.brandBlue
     static let warning = OrbitColors.brandAmber
-    static let danger = Color(red: 0.94, green: 0.32, blue: 0.31)
+    static let danger = Color(red: 0.851, green: 0.263, blue: 0.263) // #D94343
 
     enum Spacing {
         static let hairline: CGFloat = 4
-        static let micro: CGFloat = 6
+        static let micro: CGFloat = 4
         static let compact: CGFloat = 8
         static let tight: CGFloat = 12
         static let standard: CGFloat = 16
-        static let comfortable: CGFloat = 20
+        static let comfortable: CGFloat = 24
         static let generous: CGFloat = 24
-        static let page: CGFloat = 28
+        static let page: CGFloat = 24
     }
 
     enum Icon {
@@ -38,34 +38,29 @@ enum OrbitTheme {
         static let button: CGFloat = 12
         static let small: CGFloat = 12
         static let control: CGFloat = 16
-        static let medium: CGFloat = 20
+        static let medium: CGFloat = 24
         static let large: CGFloat = 24
+        static let window: CGFloat = 28
     }
 
     enum Shadow {
         static func cardColor(_ scheme: ColorScheme, reducedTransparency: Bool) -> Color {
-            guard !reducedTransparency else { return .clear }
-            return scheme == .dark
-                ? Color.black.opacity(0.24)
-                : Color.black.opacity(0.032)
+            .clear
         }
 
-        static func cardRadius(_ scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? 6 : 4
-        }
+        static func cardRadius(_ scheme: ColorScheme) -> CGFloat { 0 }
 
-        static func cardYOffset(_ scheme: ColorScheme) -> CGFloat {
-            scheme == .dark ? 2 : 1
-        }
+        static func cardYOffset(_ scheme: ColorScheme) -> CGFloat { 0 }
     }
 
     enum Motion {
-        /// Strong ease-out matching design-system curve tokens (`cubic-bezier(0.23, 1, 0.32, 1)`).
-        static let quick = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
-        static let transition = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.12)
-        /// Crisp critically damped glide for the keyboard switcher highlight (zero bounce, 140ms response).
-        static let switcherGlide = Animation.spring(response: 0.14, dampingFraction: 0.90)
-        static let smooth = Animation.spring(response: 0.24, dampingFraction: 0.88)
+        /// Orbit Bento micro-interaction curve (`cubic-bezier(0.22, 1, 0.36, 1)`, 150ms).
+        static let quick = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.15)
+        /// Orbit Bento modal/step transition curve (`cubic-bezier(0.22, 1, 0.36, 1)`, 240ms).
+        static let transition = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)
+        /// Crisp critically damped glide for the keyboard switcher highlight (zero bounce, 150ms response).
+        static let switcherGlide = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.15)
+        static let smooth = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.24)
     }
 
     static func surface(_ scheme: ColorScheme) -> Color { OrbitColors.windowCanvas(scheme) }

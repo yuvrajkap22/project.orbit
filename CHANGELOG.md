@@ -2,6 +2,12 @@
 
 All notable releases for **Orbit** (native Apple Silicon macOS utility).
 
+## v1.1.5 — 2026-12-29
+- Unified **Orbit** display naming and **`Orbit Bento`** styling across app shell, menu bar popover, `⌥ Tab` switcher overlay, onboarding, and controls.
+- Added **About This Mac** (`Chipset`, `RAM`, `Software version`, `Storage`, `Battery health`) inside **Settings → About**.
+- Removed top-bar **`Open Switcher`** button and Overview `macOS · Apple M2` pill for a calmer dashboard.
+- Custom Stitch-matched **`Orbit Bento`** Finder DMG installer artwork.
+
 ## v1.1.2 — 2026-12-29
 - Added dedicated **`⌥ Tab`** sidebar section (`AltTabView`) with animated **Horizontal Strip**, **Compact Grid**, and **Vertical List** layout preview cards.
 - Added **App icons vs. Live thumbnails** toggle, hotkey picker, optional `⌘ + Tab` replacement, default mode, sort order, display placement, Spaces toggle, thumbnail size, item spacing, and excluded apps.

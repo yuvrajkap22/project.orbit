@@ -3,9 +3,8 @@ import SwiftUI
 /// Obsidian bento card container with ultra-crisp hairline stroke and subtle hover elevation.
 struct BentoCard<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    var padding: CGFloat = 18
-    var cornerRadius: CGFloat = OrbitTheme.Radius.medium
+    var padding: CGFloat = 16
+    var cornerRadius: CGFloat = OrbitTheme.Radius.large
     var isInteractive: Bool = false
     var isHovered: Bool = false
     var borderTint: Color? = nil
@@ -20,41 +19,37 @@ struct BentoCard<Content: View>: View {
             )
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(
+                    .strokeBorder(
                         borderTint ?? ((isInteractive && isHovered) ? OrbitColors.strongHairline(scheme) : OrbitColors.hairline(scheme)),
-                        lineWidth: isHovered ? 1.0 : 0.75
+                        lineWidth: 1
                     )
             }
-            .shadow(
-                color: OrbitTheme.Shadow.cardColor(scheme, reducedTransparency: reduceTransparency),
-                radius: OrbitTheme.Shadow.cardRadius(scheme),
-                y: OrbitTheme.Shadow.cardYOffset(scheme)
-            )
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 
 /// Crisp status dot + label matching the reference's `● Optimal` / `● Connected` indicator pattern.
 struct BentoStatusDot: View {
+    @Environment(\.colorScheme) private var scheme
     let label: String
     let color: Color
     var subtitle: String? = nil
 
     var body: some View {
-        HStack(alignment: subtitle == nil ? .center : .top, spacing: 7) {
+        HStack(alignment: subtitle == nil ? .center : .top, spacing: 8) {
             Circle()
                 .fill(color)
-                .frame(width: 6.5, height: 6.5)
+                .frame(width: 8, height: 8)
                 .padding(.top, subtitle == nil ? 0 : 4)
-            VStack(alignment: .leading, spacing: 1.5) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.92))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
                 }
             }
@@ -100,14 +95,14 @@ struct BentoRingGauge: View {
             }
             VStack(spacing: 1) {
                 Text(valueText)
-                    .font(.system(size: size >= 70 ? 15 : 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(isMuted ? .tertiary : .primary)
+                    .font(.system(size: size >= 70 ? 15 : 13, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(isMuted ? OrbitColors.secondaryInk(scheme) : OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Text(caption)
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
             }
             .padding(lineWidth + 4)
@@ -133,23 +128,23 @@ struct BentoUtilizationBar: View {
         VStack(spacing: 6) {
             HStack {
                 Text(label)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 Spacer()
                 Text(valueText)
-                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.primary.opacity(0.92))
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced).monospacedDigit())
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
             }
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(scheme == .dark ? 0.10 : 0.08))
+                        .fill(OrbitColors.surfaceMuted(scheme))
                     Capsule()
-                        .fill(tint ?? OrbitColors.primaryInk(scheme).opacity(scheme == .dark ? 0.90 : 0.80))
+                        .fill(tint ?? OrbitColors.inkPill(scheme))
                         .frame(width: max(clamped > 0 ? 4 : 0, proxy.size.width * clamped))
                 }
             }
-            .frame(height: 3.5)
+            .frame(height: 4)
         }
     }
 }
@@ -174,16 +169,12 @@ struct BentoActionButton: View {
             }
             .foregroundStyle(OrbitColors.primaryInk(scheme))
             .padding(.horizontal, 12)
-            .padding(.vertical, 6.5)
-            .background(
-                scheme == .dark ? Color.white.opacity(0.065) : Color.black.opacity(0.045),
-                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous)
-            )
+            .padding(.vertical, 8)
+            .background(OrbitColors.subtleWell(scheme), in: Capsule())
             .overlay {
-                RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous)
-                    .stroke(OrbitColors.hairline(scheme), lineWidth: 0.75)
+                Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
             }
-            .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous))
+            .contentShape(Capsule())
         }
         .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
     }
@@ -193,14 +184,12 @@ struct BentoPressStyle: ButtonStyle {
     let reduceMotion: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.98 : 1.0)
-            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
             .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
     }
 }
 
-/// Subtle geometric wireframe backdrop inspired by the reference's twisted-mesh textures,
-/// rendered in ORBIT's own orbital aesthetic via lightweight SwiftUI `Canvas`.
+/// Subtle geometric wireframe backdrop rendered in Orbit's orbital aesthetic via lightweight SwiftUI `Canvas`.
 struct OrbitWireframeBackdrop: View {
     enum Pattern {
         case spiral

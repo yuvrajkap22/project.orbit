@@ -69,8 +69,8 @@ public struct OrbitUpdateNotice: Equatable, Identifiable, Sendable {
 
     public var titleText: String {
         switch kind {
-        case .postUpdate: "ORBIT Updated to v\(version)"
-        case .updateAvailable: "ORBIT v\(version) Available"
+        case .postUpdate: "Orbit Updated to v\(version)"
+        case .updateAvailable: "Orbit v\(version) Available"
         }
     }
 }

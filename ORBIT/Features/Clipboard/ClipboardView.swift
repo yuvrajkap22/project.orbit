@@ -141,6 +141,9 @@ struct ClipboardView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                        .overlay {
+                            Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                        }
 
                         filterPill(label: "All", isActive: selectedKind == nil && !favoritesOnly) {
                             selectedKind = nil
@@ -365,13 +368,11 @@ private struct ClipboardItemRow: View {
                     help: item.isFavorite ? "Remove favorite" : "Mark favorite"
                 ) { onToggleFavorite() }
 
-                iconButton(
-                    systemName: "xmark",
-                    active: false,
-                    tint: OrbitColors.danger(scheme),
-                    isDestructive: true,
-                    help: "Delete item"
-                ) { onDelete() }
+                OrbitCloseCircleButton(
+                    action: onDelete,
+                    accessibilityLabel: "Delete clipboard item",
+                    helpText: "Delete item"
+                )
             }
         }
         .padding(.horizontal, 12)
@@ -425,46 +426,30 @@ private struct ClipboardPreferencesPopover: View {
                 Text("Retention")
                     .font(.system(size: 12))
                 Spacer()
-                Picker(
-                    "Retention",
-                    selection: Binding(
-                        get: { clipboard.config.retention },
-                        set: { value in
+                OrbitPillMenu(clipboard.config.retention.rawValue) {
+                    ForEach(ClipboardRetentionPolicy.allCases) { policy in
+                        Button(policy.rawValue) {
                             var updated = clipboard.config
-                            updated.retention = value
+                            updated.retention = policy
                             clipboard.updateConfig(updated)
                         }
-                    )
-                ) {
-                    ForEach(ClipboardRetentionPolicy.allCases) { policy in
-                        Text(policy.rawValue).tag(policy)
                     }
                 }
-                .labelsHidden()
-                .frame(width: 132)
             }
 
             HStack {
                 Text("History cap")
                     .font(.system(size: 12))
                 Spacer()
-                Picker(
-                    "History cap",
-                    selection: Binding(
-                        get: { clipboard.config.maxItems },
-                        set: { value in
+                OrbitPillMenu("\(clipboard.config.maxItems) items") {
+                    ForEach([25, 50, 100, 250, 500], id: \.self) { cap in
+                        Button("\(cap) items") {
                             var updated = clipboard.config
-                            updated.maxItems = value
+                            updated.maxItems = cap
                             clipboard.updateConfig(updated)
                         }
-                    )
-                ) {
-                    ForEach([25, 50, 100, 250, 500], id: \.self) { cap in
-                        Text("\(cap) items").tag(cap)
                     }
                 }
-                .labelsHidden()
-                .frame(width: 132)
             }
 
             Toggle(
@@ -479,6 +464,7 @@ private struct ClipboardPreferencesPopover: View {
                 )
             )
             .font(.system(size: 12))
+            .tint(OrbitColors.primaryIndigo(scheme))
 
             Toggle(
                 "Store copied images (≤512 KB)",
@@ -492,8 +478,10 @@ private struct ClipboardPreferencesPopover: View {
                 )
             )
             .font(.system(size: 12))
+            .tint(OrbitColors.primaryIndigo(scheme))
         }
-        .padding(14)
+        .padding(16)
         .frame(width: 280)
+        .background(OrbitColors.cardSurface(scheme))
     }
 }

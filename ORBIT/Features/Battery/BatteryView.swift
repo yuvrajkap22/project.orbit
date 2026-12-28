@@ -165,6 +165,7 @@ struct BatteryView: View {
                         Toggle("Also prevent display from sleeping", isOn: $preventDisplaySleep)
                             .labelsHidden()
                             .toggleStyle(.switch)
+                            .tint(OrbitColors.primaryIndigo(scheme))
                             .onChange(of: preventDisplaySleep) { _, newValue in
                                 if keepAwake.activeDuration != .off {
                                     keepAwake.setDuration(keepAwake.activeDuration, preventDisplaySleep: newValue)

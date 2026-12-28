@@ -126,9 +126,9 @@ actor ProcessMonitorService {
     }
 
     private func listAllPIDs() -> [pid_t] {
-        let estimatedCount = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
-        guard estimatedCount > 0 else { return [] }
-        let capacity = Int(estimatedCount) + 64
+        let estimatedBytes = proc_listpids(UInt32(PROC_ALL_PIDS), 0, nil, 0)
+        guard estimatedBytes > 0 else { return [] }
+        let capacity = Int(estimatedBytes) / MemoryLayout<pid_t>.size + 64
         var buffer = [pid_t](repeating: 0, count: capacity)
         let bytes = buffer.withUnsafeMutableBytes { ptr in
             proc_listpids(UInt32(PROC_ALL_PIDS), 0, ptr.baseAddress, Int32(ptr.count))

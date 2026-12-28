@@ -36,22 +36,22 @@ struct MetricCard: View {
     }
 
     private func cardBody(isInteractive: Bool) -> some View {
-        OrbitCard(variant: (isInteractive && isHovering) ? .elevated : .standard, padding: 15) {
-            VStack(alignment: .leading, spacing: 11) {
-                HStack(spacing: OrbitTheme.Icon.compactGap + 4) {
+        OrbitCard(variant: (isInteractive && isHovering) ? .elevated : .standard, padding: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: OrbitTheme.Spacing.compact) {
                     OrbitIconBadge(systemName: icon, tint: tint, size: 24)
                     Text(title)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
                     if showRing {
                         OrbitRingGauge(value: clamped, tint: tint, size: 24, lineWidth: 3)
                     }
                     if isInteractive {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.tertiaryInk(scheme))
+                            .foregroundStyle(isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
                             .offset(x: (isHovering && !reduceMotion) ? 1.5 : 0)
                             .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
                     }
@@ -64,17 +64,17 @@ struct MetricCard: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
-                    .frame(height: 34, alignment: .leading)
+                    .frame(minHeight: 34, alignment: .leading)
 
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(tint.opacity(scheme == .dark ? 0.16 : 0.12))
+                        Capsule().fill(OrbitColors.surfaceMuted(scheme))
                         Capsule()
                             .fill(tint)
                             .frame(width: max(clamped > 0 ? 5 : 0, proxy.size.width * clamped))
                     }
                 }
-                .frame(height: 4.5)
+                .frame(height: 5)
 
                 Text(detail)
                     .font(OrbitTypography.caption)
@@ -83,7 +83,7 @@ struct MetricCard: View {
                     .truncationMode(.tail)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.medium, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous))
     }
 }
 
@@ -92,7 +92,7 @@ private struct MetricCardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect((configuration.isPressed && !reduceMotion) ? 0.985 : 1.0)
+            .opacity(configuration.isPressed ? 0.88 : 1.0)
             .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
     }
 }

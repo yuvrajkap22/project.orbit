@@ -3,12 +3,24 @@
 DerivedData/
 *.xcuserstate
 *.xcuserdata/
+*.xcconfig
+*.entitlements.local
 
-# SwiftPM & build outputs
+# SwiftPM, app bundles & release outputs
 .build/
 .swiftpm/
+build/
+dist/
+archive/
+*.xcarchive/
+*.dSYM/
+*.dSYM.zip
+*.app/
+*.pkg
+*.zip
 ORBIT.dmg
 *.dmg
+*.log
 
 # Reference archive (never commit)
 Reference/
@@ -17,23 +29,44 @@ Reference/
 html/
 screens/
 
-# Secrets, API keys & license signing keys
+# Secrets, API keys, certificates & license signing keys
 .env
 .env.*
+.envrc
+secrets/
+secrets.json
+*.secrets.*
+Secrets.plist
+credentials.json
 *.key
 *.pem
+*.p8
 *.p12
+*.pfx
+*.cer
+*.crt
+*.csr
+*.jks
+*.keystore
+*.ed25519
 *.mobileprovision
-secrets.json
-Secrets.plist
+*.provisionprofile
+*.lic
+*.license
+licenses/
+license-keys/
 license-private.*
+Documentation/LICENSE_KEYS.md
 private-key.*
+*private*key*
 
-# Local databases & caches
+# Local databases, clipboard dumps & caches
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
 *.db
+history.sqlite*
+clipboard-history.json
 
 # Local agent / tool state
 .agents/

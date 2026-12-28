@@ -255,6 +255,10 @@ private final class OrbitMenuBarStripView: NSView {
     private var hoveredID: String?
     private var activeID: String?
     private var trackingArea: NSTrackingArea?
+    private var lastBarHeight: CGFloat = 0
+    private var lastTotalWidth: CGFloat = 0
+    private var tintedImageCache: [String: NSImage] = [:]
+    private var lastCacheIsDark: Bool?
 
     private let horizontalOuterPadding: CGFloat = 5
     private let segmentInnerPadding: CGFloat = 5
@@ -282,8 +286,12 @@ private final class OrbitMenuBarStripView: NSView {
 
     @discardableResult
     func update(segments newSegments: [Segment]) -> CGFloat {
-        let changed = (segments != newSegments)
+        let barH: CGFloat = max(22, bounds.height)
+        if segments == newSegments && abs(lastBarHeight - barH) < 0.5 && lastTotalWidth > 0 {
+            return lastTotalWidth
+        }
         segments = newSegments
+        lastBarHeight = barH
 
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
         let textAttributes: [NSAttributedString.Key: Any] = [.font: font]
@@ -291,7 +299,6 @@ private final class OrbitMenuBarStripView: NSView {
 
         var x = horizontalOuterPadding
         var rects: [String: NSRect] = [:]
-        let barH: CGFloat = max(22, bounds.height)
 
         for (index, seg) in segments.enumerated() {
             let contentWidth: CGFloat
@@ -316,9 +323,8 @@ private final class OrbitMenuBarStripView: NSView {
 
         segmentRects = rects
         let totalWidth = ceil(x + horizontalOuterPadding)
-        if changed {
-            needsDisplay = true
-        }
+        lastTotalWidth = totalWidth
+        needsDisplay = true
         return totalWidth
     }
 
@@ -353,7 +359,7 @@ private final class OrbitMenuBarStripView: NSView {
                     width: img.size.width,
                     height: img.size.height
                 )
-                drawTinted(img, in: drawRect, color: inkColor)
+                drawTinted(img, key: "orbit.icon", in: drawRect, isDark: isDark, color: inkColor)
             } else {
                 var x = rect.minX + segmentInnerPadding
                 if let name = seg.symbolName,
@@ -361,7 +367,7 @@ private final class OrbitMenuBarStripView: NSView {
                        .withSymbolConfiguration(symbolConfig) {
                     let sSize = symbol.size
                     let drawRect = NSRect(x: x, y: (height - sSize.height) / 2, width: sSize.width, height: sSize.height)
-                    drawTinted(symbol, in: drawRect, color: inkColor)
+                    drawTinted(symbol, key: name, in: drawRect, isDark: isDark, color: inkColor)
                     x += sSize.width + iconTextGap
                 }
                 if !seg.valueText.isEmpty {
@@ -373,14 +379,25 @@ private final class OrbitMenuBarStripView: NSView {
         }
     }
 
-    private func drawTinted(_ image: NSImage, in rect: NSRect, color: NSColor) {
-        guard let copy = image.copy() as? NSImage else { return }
-        copy.isTemplate = false
-        copy.lockFocus()
-        color.set()
-        NSRect(origin: .zero, size: copy.size).fill(using: .sourceAtop)
-        copy.unlockFocus()
-        copy.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+    private func drawTinted(_ image: NSImage, key: String, in rect: NSRect, isDark: Bool, color: NSColor) {
+        if lastCacheIsDark != isDark {
+            tintedImageCache.removeAll(keepingCapacity: true)
+            lastCacheIsDark = isDark
+        }
+        let cached: NSImage
+        if let existing = tintedImageCache[key] {
+            cached = existing
+        } else {
+            guard let copy = image.copy() as? NSImage else { return }
+            copy.isTemplate = false
+            copy.lockFocus()
+            color.set()
+            NSRect(origin: .zero, size: copy.size).fill(using: .sourceAtop)
+            copy.unlockFocus()
+            tintedImageCache[key] = copy
+            cached = copy
+        }
+        cached.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
     }
 
     override func updateTrackingAreas() {

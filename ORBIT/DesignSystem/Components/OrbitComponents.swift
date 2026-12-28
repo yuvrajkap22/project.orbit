@@ -32,19 +32,18 @@ struct OrbitCard<Content: View>: View {
         }
     }
 
+    private var cornerRadius: CGFloat {
+        variant == .subtle ? OrbitTheme.Radius.control : OrbitTheme.Radius.large
+    }
+
     var body: some View {
         content
             .padding(padding)
-            .background(fillColor, in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.medium, style: .continuous))
+            .background(fillColor, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: OrbitTheme.Radius.medium, style: .continuous)
-                    .stroke(variant == .elevated ? OrbitColors.strongHairline(scheme) : OrbitColors.hairline(scheme), lineWidth: 0.75)
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(variant == .elevated ? OrbitColors.strongHairline(scheme) : OrbitColors.hairline(scheme), lineWidth: 1)
             }
-            .shadow(
-                color: variant == .subtle ? .clear : OrbitTheme.Shadow.cardColor(scheme, reducedTransparency: reduceTransparency),
-                radius: OrbitTheme.Shadow.cardRadius(scheme),
-                y: OrbitTheme.Shadow.cardYOffset(scheme)
-            )
     }
 }
 
@@ -109,11 +108,11 @@ struct OrbitPill: View {
                 .lineLimit(1)
         }
         .foregroundStyle(tint)
-        .padding(.horizontal, 7.5)
-        .padding(.vertical, 3)
-        .background(tint.opacity(scheme == .dark ? 0.15 : 0.10), in: Capsule())
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(tint.opacity(scheme == .dark ? 0.16 : 0.12), in: Capsule())
         .overlay {
-            Capsule().stroke(tint.opacity(scheme == .dark ? 0.24 : 0.15), lineWidth: 0.75)
+            Capsule().strokeBorder(tint.opacity(scheme == .dark ? 0.28 : 0.20), lineWidth: 1)
         }
     }
 }
@@ -125,82 +124,115 @@ struct OrbitKeycap: View {
     var body: some View {
         Text(label)
             .font(OrbitTypography.keycap)
+            .monospacedDigit()
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
-            .padding(.horizontal, 6.5)
-            .padding(.vertical, 2.5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
-                scheme == .dark ? Color.white.opacity(0.08) : Color.white,
+                scheme == .dark ? OrbitColors.elevatedCardSurface(scheme) : OrbitColors.subtleWell(scheme),
                 in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.chip, style: .continuous)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: OrbitTheme.Radius.chip, style: .continuous)
-                    .stroke(OrbitColors.strongHairline(scheme), lineWidth: 0.75)
+                    .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
             }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.22 : 0.06), radius: 0.5, y: 1)
             .accessibilityLabel("Shortcut \(label)")
     }
 }
 
 struct OrbitPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OrbitPrimaryButtonBody(configuration: configuration)
+    }
+}
+
+private struct OrbitPrimaryButtonBody: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+    let configuration: ButtonStyle.Configuration
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
+        let opacity: Double = {
+            if !isEnabled { return 0.42 }
+            if configuration.isPressed { return 0.86 }
+            if isHovering { return 0.92 }
+            return 1.0
+        }()
         configuration.label
             .font(.system(size: 12.5, weight: .semibold))
             .labelStyle(.titleAndIcon)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .foregroundStyle(OrbitColors.onAccentInk(scheme))
-            .background(
-                OrbitColors.primaryIndigo(scheme).opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1.0) : 0.42),
-                in: Capsule()
-            )
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
+            .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
+            .opacity(opacity)
+            .onHover { isHovering = $0 }
+            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: opacity)
     }
 }
 
 struct OrbitSecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OrbitSecondaryButtonBody(configuration: configuration)
+    }
+}
+
+private struct OrbitSecondaryButtonBody: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+    let configuration: ButtonStyle.Configuration
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
         configuration.label
             .font(.system(size: 12.5, weight: .medium))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 6.5)
-            .foregroundStyle(OrbitColors.primaryInk(scheme))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .foregroundStyle(isHovering && isEnabled ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
             .background(
-                OrbitColors.cardSurface(scheme).opacity(configuration.isPressed ? 0.82 : 1.0),
+                OrbitColors.subtleWell(scheme),
                 in: Capsule()
             )
             .overlay {
-                Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
             }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.84 : 1.0) : 0.45)
+            .onHover { isHovering = $0 }
+            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
     }
 }
 
 struct OrbitDestructiveButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OrbitDestructiveButtonBody(configuration: configuration)
+    }
+}
+
+private struct OrbitDestructiveButtonBody: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovering = false
+    let configuration: ButtonStyle.Configuration
 
-    func makeBody(configuration: Configuration) -> some View {
+    var body: some View {
         let danger = OrbitColors.danger(scheme)
+        let active = isHovering || configuration.isPressed
         configuration.label
             .font(.system(size: 12.5, weight: .semibold))
-            .padding(.horizontal, 13)
-            .padding(.vertical, 6.5)
-            .foregroundStyle(danger)
-            .background(danger.opacity(configuration.isPressed ? 0.22 : 0.12), in: Capsule())
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .foregroundStyle(active && isEnabled ? Color.white : danger)
+            .background(active && isEnabled ? danger : danger.opacity(0.12), in: Capsule())
             .overlay {
-                Capsule().stroke(danger.opacity(0.28), lineWidth: 1)
+                Capsule().strokeBorder(danger.opacity(active ? 1.0 : 0.28), lineWidth: 1)
             }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
+            .opacity(isEnabled ? 1.0 : 0.45)
+            .onHover { isHovering = $0 }
+            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: active)
     }
 }
 
@@ -266,11 +298,11 @@ struct OrbitGroupedSection<Content: View>: View {
         }
         .background(
             OrbitColors.groupedSurface(scheme),
-            in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
+            in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
-                .stroke(OrbitColors.hairline(scheme), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
+                .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
         }
     }
 }
@@ -281,7 +313,7 @@ struct OrbitRowDivider: View {
     var body: some View {
         Rectangle()
             .fill(OrbitColors.hairline(scheme))
-            .frame(height: 0.75)
+            .frame(height: 1)
             .padding(.leading, inset)
     }
 }
@@ -343,16 +375,7 @@ struct OrbitShortcutRow: View {
             }
             OrbitKeycap(label: keyLabel)
             if let onClear {
-                Button(action: onClear) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
-                        .frame(width: 24, height: 24)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Disable shortcut")
-                .accessibilityLabel("Disable \(title)")
+                OrbitCloseCircleButton(action: onClear, accessibilityLabel: "Disable \(title)", helpText: "Disable shortcut", symbol: "trash")
             }
         }
         .padding(.horizontal, 14)

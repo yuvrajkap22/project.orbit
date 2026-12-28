@@ -268,8 +268,14 @@ final class OrbitAppModel: ObservableObject {
         }
     }
 
+    private var processesByPID: [pid_t: ProcessRecord] = [:]
+
     private func configureSwitcherServices() {
         switcherOverlay.updateConfig(switcherConfig)
+        switcherOverlay.appResourceStats = { [weak self] pid in
+            guard let record = self?.processesByPID[pid] else { return nil }
+            return (record.memoryBytes, record.cpuPercent)
+        }
         switcherOverlay.onDismissed = { [weak self] in
             self?.hotkeyService.endCommandTabSession()
         }
@@ -342,35 +348,39 @@ final class OrbitAppModel: ObservableObject {
     }
 
     private var isSamplingInFlight = false
+    private var pendingForcedScan = false
     private var activeRefreshID = UUID()
     private var lastProcessScanDate: Date?
 
     /// Warms live process deltas when opening the menu-bar popover with the main window closed.
     func warmProcessesForPopover() {
         let stale = lastProcessScanDate.map { Date().timeIntervalSince($0) > 5 } ?? true
-        guard processes.isEmpty || stale else {
+        if processes.isEmpty {
             refresh(forceProcessScan: true)
-            return
-        }
-        refresh(forceProcessScan: true)
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled else { return }
-            self?.refresh(forceProcessScan: true)
+            Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                self?.refresh(forceProcessScan: true)
+            }
+        } else if stale {
+            refresh(forceProcessScan: true)
         }
     }
 
     func refresh(forceProcessScan: Bool = false) {
-        if !forceProcessScan && isSamplingInFlight { return }
+        if isSamplingInFlight {
+            // Queue a follow-up scan instead of canceling an in-flight tick (preserves CPU baselines).
+            if forceProcessScan {
+                pendingForcedScan = true
+            }
+            return
+        }
         tickCounter += 1
         let includeProcesses = forceProcessScan
             || isMenuBarPopoverVisible
             || (isMainWindowVisible && (selectedSection == .systemMonitor || selectedSection == .overview || selectedSection == .battery))
         let appMeta = includeProcesses ? ProcessActionService.runningAppMetadata() : [:]
 
-        if forceProcessScan {
-            refreshTask?.cancel()
-        }
         let token = UUID()
         activeRefreshID = token
         isSamplingInFlight = true
@@ -379,6 +389,10 @@ final class OrbitAppModel: ObservableObject {
                 Task { @MainActor [weak self] in
                     guard let self, self.activeRefreshID == token else { return }
                     self.isSamplingInFlight = false
+                    if self.pendingForcedScan {
+                        self.pendingForcedScan = false
+                        self.refresh(forceProcessScan: true)
+                    }
                 }
             }
             async let metrics = collector.sample()
@@ -404,6 +418,12 @@ final class OrbitAppModel: ObservableObject {
             }
             if let newProcesses {
                 self.processes = newProcesses
+                var map: [pid_t: ProcessRecord] = [:]
+                map.reserveCapacity(newProcesses.count)
+                for proc in newProcesses {
+                    map[proc.id] = proc
+                }
+                self.processesByPID = map
                 self.lastProcessScanDate = .now
                 ProcessActionService.pruneIconCache(keeping: Set(newProcesses.map(\.id)))
             }

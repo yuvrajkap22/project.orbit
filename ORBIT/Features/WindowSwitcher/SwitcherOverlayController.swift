@@ -18,7 +18,7 @@ private final class SwitcherPanel: NSPanel {
 /// - Hold modifier (`⌥`/`⌃`/`⌘`) + tap `Tab` / `⇧Tab` to cycle; ALWAYS hides and switches immediately on release.
 /// - Zero `TextField` exists in the responder chain while browsing so AppKit can never auto-pin the overlay.
 /// - 40ms hardware `CGEventSource` modifier watchdog backs up local+global `flagsChanged` monitors for
-///   rock-solid release-to-hide even when ORBIT's main window is closed or over full-screen Spaces.
+///   rock-solid release-to-hide even when Orbit's main window is closed or over full-screen Spaces.
 /// - Maintains a warm rolling parallel `ScreenCaptureKit` thumbnail cache for instant frame-0 previews.
 @MainActor
 final class SwitcherOverlayController: ObservableObject {
@@ -64,6 +64,11 @@ final class SwitcherOverlayController: ObservableObject {
 
     var onDismissed: (() -> Void)?
     var onThumbnailsUpdated: (([UInt32: NSImage]) -> Void)?
+    var appResourceStats: ((pid_t) -> (memoryBytes: UInt64, cpuPercent: Double)?)?
+
+    func resourceStats(for pid: pid_t) -> (memoryBytes: UInt64, cpuPercent: Double)? {
+        appResourceStats?(pid)
+    }
 
     init(appService: RunningApplicationService) {
         self.appService = appService
@@ -103,7 +108,7 @@ final class SwitcherOverlayController: ObservableObject {
     }
 
     /// Explicitly enters search mode (`⌥ + S` or clicking search capsule), pinning the overlay
-    /// open and activating the panel so typing works even when ORBIT's main window is closed.
+    /// open and activating the panel so typing works even when Orbit's main window is closed.
     func beginSearch() {
         isSearching = true
         isPinnedForSearch = true

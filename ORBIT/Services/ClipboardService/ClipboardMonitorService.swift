@@ -15,8 +15,11 @@ final class ClipboardMonitorService: ObservableObject {
     private let storageURL: URL
     private var lastChangeCount: Int
     private var pollTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
+    private var imageDecodeTask: Task<Void, Never>?
 
-    private static let maxImageBytes = 512 * 1024
+    nonisolated private static let maxImageBytes = 512 * 1024
+    nonisolated private static let maxRawTiffDecodeBytes = 8 * 1024 * 1024
 
     init(
         preferences: any OrbitPreferencesStore = UserDefaultsPreferencesStore(),
@@ -32,6 +35,8 @@ final class ClipboardMonitorService: ObservableObject {
 
     deinit {
         pollTask?.cancel()
+        saveTask?.cancel()
+        imageDecodeTask?.cancel()
     }
 
     func updateConfig(_ newConfig: ClipboardConfiguration) {
@@ -105,6 +110,10 @@ final class ClipboardMonitorService: ObservableObject {
     func tearDown() {
         pollTask?.cancel()
         pollTask = nil
+        imageDecodeTask?.cancel()
+        imageDecodeTask = nil
+        saveTask?.cancel()
+        saveTask = nil
     }
 
     // MARK: - Polling
@@ -113,7 +122,8 @@ final class ClipboardMonitorService: ObservableObject {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(900))
+                let paused = self?.config.isPaused ?? true
+                try? await Task.sleep(for: .milliseconds(paused ? 2_500 : 900))
                 guard !Task.isCancelled, let self else { break }
                 self.checkPasteboard()
             }
@@ -145,25 +155,47 @@ final class ClipboardMonitorService: ObservableObject {
 
         let sourceName = sourceApp?.localizedName
         var captured: ClipboardItem?
+        let plainText = pb.string(forType: .string)
+        let hasPlainText = !(plainText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
 
-        // Prefer image if explicitly copied as TIFF/PNG and image capture is enabled.
-        if config.storeImages,
-           let imgData = pb.data(forType: .png) ?? compressedPNG(from: pb.data(forType: .tiff)),
-           !imgData.isEmpty,
-           imgData.count <= Self.maxImageBytes {
-            // Only treat as pure image if there's no plain text (avoids duplicating rich web selections).
-            if pb.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+        // Prefer image only when there is no plain text (avoids duplicating rich web selections
+        // and avoids stalling @MainActor decoding large TIFF screenshots).
+        if config.storeImages && !hasPlainText {
+            if let pngData = pb.data(forType: .png), !pngData.isEmpty, pngData.count <= Self.maxImageBytes {
                 captured = ClipboardItem(
                     kind: .image,
-                    imageData: imgData,
+                    imageData: pngData,
                     sourceAppName: sourceName,
                     sourceBundleID: sourceBundleID,
-                    contentHash: ClipboardLogic.stableHash(for: imgData)
+                    contentHash: ClipboardLogic.stableHash(for: pngData)
                 )
+            } else if let tiffData = pb.data(forType: .tiff), !tiffData.isEmpty, tiffData.count <= Self.maxRawTiffDecodeBytes {
+                let currentConfig = config
+                imageDecodeTask?.cancel()
+                imageDecodeTask = Task.detached(priority: .utility) { [weak self] in
+                    guard let pngData = Self.compressedPNG(from: tiffData),
+                          !pngData.isEmpty,
+                          pngData.count <= Self.maxImageBytes,
+                          !Task.isCancelled else { return }
+                    let hash = ClipboardLogic.stableHash(for: pngData)
+                    let item = ClipboardItem(
+                        kind: .image,
+                        imageData: pngData,
+                        sourceAppName: sourceName,
+                        sourceBundleID: sourceBundleID,
+                        contentHash: hash
+                    )
+                    await MainActor.run { [weak self] in
+                        guard let self, !self.config.isPaused else { return }
+                        self.items = ClipboardLogic.deduplicateAndInsert(item, into: self.items, config: currentConfig)
+                        self.saveToDisk()
+                    }
+                }
+                return
             }
         }
 
-        if captured == nil, let rtf = pb.data(forType: .rtf), let text = pb.string(forType: .string), !text.isEmpty {
+        if captured == nil, let rtf = pb.data(forType: .rtf), let text = plainText, !text.isEmpty {
             let trimmedText = String(text.prefix(50_000))
             captured = ClipboardItem(
                 kind: .richText,
@@ -175,7 +207,7 @@ final class ClipboardMonitorService: ObservableObject {
             )
         }
 
-        if captured == nil, let raw = pb.string(forType: .string) {
+        if captured == nil, let raw = plainText {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return }
             let capped = String(raw.prefix(50_000))
@@ -194,7 +226,7 @@ final class ClipboardMonitorService: ObservableObject {
         saveToDisk()
     }
 
-    private func compressedPNG(from tiffData: Data?) -> Data? {
+    nonisolated private static func compressedPNG(from tiffData: Data?) -> Data? {
         guard let tiffData, let rep = NSBitmapImageRep(data: tiffData) else { return nil }
         return rep.representation(using: .png, properties: [:])
     }
@@ -230,9 +262,13 @@ final class ClipboardMonitorService: ObservableObject {
     }
 
     private func saveToDisk() {
+        saveTask?.cancel()
         let snapshot = items
         let url = storageURL
-        Task.detached(priority: .utility) {
+        saveTask = Task.detached(priority: .utility) {
+            // Coalesce rapid pin/favorite/delete edits so writes stay ordered and lightweight.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
             do {
                 let parent = url.deletingLastPathComponent()
                 try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)

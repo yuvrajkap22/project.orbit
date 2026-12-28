@@ -73,9 +73,12 @@ struct ProcessMonitorSection: View {
                         .accessibilityLabel("Clear process search")
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6.5)
-                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                }
 
                 if filteredProcesses.isEmpty {
                     OrbitEmptyState(
@@ -250,18 +253,11 @@ private struct ProcessRowView: View {
                 }
 
                 if !process.isProtected {
-                    Button {
-                        onTerminate(false)
-                    } label: {
-                        Image(systemName: "xmark.circle")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(OrbitColors.danger(scheme))
-                            .frame(width: 24, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Terminate process (asks confirmation)")
-                    .accessibilityLabel("Quit \(process.name)")
+                    OrbitCloseCircleButton(
+                        action: { onTerminate(false) },
+                        accessibilityLabel: "Quit \(process.name)",
+                        helpText: "Terminate process (asks confirmation)"
+                    )
                 }
             }
             .frame(width: 96, alignment: .trailing)

@@ -176,18 +176,18 @@ enum OrbitColors {
 
     static func tertiaryInk(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.478, green: 0.506, blue: 0.569)
-            : Color(red: 0.478, green: 0.506, blue: 0.569) // #7A8191
+            ? Color(red: 0.600, green: 0.635, blue: 0.706) // #99A2B4 (>= 4.5:1 on #171A22 / #1F232E)
+            : Color(red: 0.369, green: 0.392, blue: 0.447) // #5E6472 (>= 4.5:1 on #FFFFFF / #F5F6FA)
     }
 
-    /// Interactive control accent follows ORBIT's Stitch indigo.
-    static var controlAccent: Color { Color(red: 0.345, green: 0.259, blue: 0.957) }
+    /// Interactive control accent follows Orbit's Stitch indigo.
+    static var controlAccent: Color { Color(red: 0.345, green: 0.259, blue: 0.957) } // #5842F4
 
     static func onAccentInk(_ scheme: ColorScheme) -> Color {
         Color.white
     }
 
-    // MARK: - Static brand palette (logo artwork / tint fallback)
+    // MARK: - Static brand palette (official AppIcon / OrbitMark artwork)
 
     static let brandTeal = Color(red: 0.19, green: 0.78, blue: 0.62)
     static let brandBlue = Color(red: 0.39, green: 0.67, blue: 1.00)

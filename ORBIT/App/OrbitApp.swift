@@ -68,7 +68,7 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
         )
 
         let window = OnboardingPanelWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 700, height: 470),
+            contentRect: NSRect(x: 0, y: 0, width: 780, height: 500),
             styleMask: [.borderless, .fullSizeContentView],
             backing: .buffered,
             defer: false

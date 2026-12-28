@@ -26,7 +26,7 @@ struct OnboardingView: View {
     let onFinish: () -> Void
 
     private let totalPages = 9
-    private let slideCurve = Animation.timingCurve(0.23, 1.0, 0.32, 1.0, duration: 0.30)
+    private let slideCurve = Animation.timingCurve(0.22, 1.0, 0.36, 1.0, duration: 0.24)
 
     var body: some View {
         ZStack {
@@ -54,9 +54,9 @@ struct OnboardingView: View {
                     Button(action: onFinish) {
                         Image(systemName: "xmark")
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 24, height: 24)
-                            .background(Color.primary.opacity(scheme == .dark ? 0.12 : 0.08), in: Circle())
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            .frame(width: 32, height: 32)
+                            .background(OrbitColors.subtleWell(scheme), in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close onboarding and open Orbit")
@@ -92,9 +92,9 @@ struct OnboardingView: View {
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(page > 0 ? .primary : .quaternary)
+                            .foregroundStyle(page > 0 ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme).opacity(0.45))
                             .frame(width: 32, height: 32)
-                            .background(Color.primary.opacity(page > 0 ? 0.08 : 0.03), in: Circle())
+                            .background(OrbitColors.subtleWell(scheme), in: Circle())
                     }
                     .buttonStyle(.plain)
                     .disabled(page == 0)
@@ -102,14 +102,14 @@ struct OnboardingView: View {
 
                     Spacer()
 
-                    HStack(spacing: 6) {
+                    HStack(spacing: 8) {
                         ForEach(0..<totalPages, id: \.self) { index in
                             Button {
                                 goTo(index)
                             } label: {
                                 Capsule()
-                                    .fill(index == page ? OrbitColors.controlAccent : Color.primary.opacity(0.18))
-                                    .frame(width: index == page ? 22 : 6, height: 6)
+                                    .fill(index == page ? OrbitColors.primaryIndigo(scheme) : OrbitColors.surfaceMuted(scheme))
+                                    .frame(width: index == page ? 24 : 8, height: 8)
                                     .animation(reduceMotion ? nil : slideCurve, value: page)
                             }
                             .buttonStyle(.plain)
@@ -140,11 +140,11 @@ struct OnboardingView: View {
                 .padding(.bottom, 20)
             }
         }
-        .frame(width: 720, height: 486)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(width: 780, height: 500)
+        .clipShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.window, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Color.primary.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: OrbitTheme.Radius.window, style: .continuous)
+                .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
         }
         .preferredColorScheme(OrbitAppearanceMode.from(storedValue: appearance).preferredColorScheme)
         .focusable()
@@ -195,10 +195,9 @@ struct OnboardingView: View {
 
     private var slideTransition: AnyTransition {
         guard !reduceMotion else { return .opacity }
-        let offset: CGFloat = movingForward ? 28 : -28
         return .asymmetric(
-            insertion: .opacity.combined(with: .offset(x: offset)).combined(with: .scale(scale: 0.98)),
-            removal: .opacity.combined(with: .offset(x: -offset * 0.6))
+            insertion: .opacity.combined(with: .offset(y: 8)),
+            removal: .opacity.combined(with: .offset(y: -8))
         )
     }
 
@@ -217,7 +216,6 @@ struct OnboardingView: View {
                     .frame(width: 118, height: 118)
 
                 OrbitMark(size: 86, style: .appBadge)
-                    .shadow(color: OrbitColors.brandTeal.opacity(0.28), radius: 22, y: 10)
             }
 
             VStack(spacing: 8) {
@@ -710,18 +708,9 @@ private struct OrbitAmbientBackdrop: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let accent = page % 2 == 0 ? OrbitColors.brandTeal : OrbitColors.brandBlue
             ZStack {
-                RadialGradient(
-                    colors: [accent.opacity(scheme == .dark ? 0.18 : 0.11), .clear],
-                    center: .topTrailing,
-                    startRadius: 20,
-                    endRadius: 380
-                )
-                .offset(x: 90, y: -70)
-
                 Ellipse()
-                    .stroke(OrbitColors.brandTeal.opacity(scheme == .dark ? 0.14 : 0.10), lineWidth: 1.2)
+                    .stroke(OrbitColors.periwinkle(scheme).opacity(scheme == .dark ? 0.18 : 0.28), lineWidth: 1)
                     .frame(width: proxy.size.width * 0.92, height: proxy.size.height * 0.44)
                     .rotationEffect(.degrees(-18 + rotation * 0.04))
                     .offset(y: proxy.size.height * 0.36)
@@ -816,25 +805,26 @@ private struct AnimatedSwitcherMockup: View {
 }
 
 private struct OnboardingCTAStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let prominent: Bool
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(prominent ? Color.white : Color.primary)
-            .padding(.horizontal, prominent ? 20 : 15)
-            .padding(.vertical, 6.5)
+            .foregroundStyle(prominent ? Color.white : OrbitColors.primaryInk(scheme))
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
             .background(
-                prominent ? OrbitColors.controlAccent : Color.primary.opacity(0.09),
-                in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous)
+                prominent ? OrbitColors.primaryIndigo(scheme) : OrbitColors.subtleWell(scheme),
+                in: Capsule()
             )
             .overlay {
-                RoundedRectangle(cornerRadius: OrbitTheme.Radius.button, style: .continuous)
-                    .stroke(prominent ? Color.white.opacity(0.16) : Color.primary.opacity(0.12), lineWidth: 0.75)
+                if !prominent {
+                    Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                }
             }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.975 : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
+            .opacity(configuration.isPressed ? 0.86 : 1)
             .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
     }
 }

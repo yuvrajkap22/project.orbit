@@ -155,9 +155,12 @@ struct DiskAnalyzerView: View {
                                         .textFieldStyle(.plain)
                                         .font(OrbitTypography.body)
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                                .overlay {
+                                    Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                                }
 
                                 OrbitSegmentedPills(
                                     selection: $sortBySize,
@@ -236,10 +239,10 @@ struct DiskAnalyzerView: View {
         } label: {
             Text(label)
                 .font(OrbitTypography.captionMedium)
-                .foregroundStyle(active ? OrbitColors.onAccentInk(scheme) : OrbitColors.secondaryInk(scheme))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(active ? OrbitColors.controlAccent : OrbitColors.subtleWell(scheme), in: Capsule())
+                .foregroundStyle(active ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(active ? OrbitColors.inkPill(scheme) : OrbitColors.subtleWell(scheme), in: Capsule())
         }
         .buttonStyle(.plain)
     }

@@ -32,7 +32,7 @@ struct MenuBarPopoverView: View {
     }
 
     private var tabAnimation: Animation? {
-        reduceMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.14)
+        reduceMotion ? nil : OrbitTheme.Motion.quick
     }
 
     /// Strictly shows ONLY tabs corresponding to widgets currently toggled ON in Settings → Menu Bar.
@@ -118,7 +118,7 @@ struct MenuBarPopoverView: View {
     }
 
     var body: some View {
-        VStack(spacing: 11) {
+        VStack(spacing: 12) {
             // Header
             HStack(spacing: 8) {
                 HStack(spacing: 8) {
@@ -131,35 +131,22 @@ struct MenuBarPopoverView: View {
                 Spacer()
 
                 // Zero-space Clipboard History trigger (immediately left of Settings)
-                Button {
-                    toggleClipboardDrawer()
-                } label: {
-                    Image(systemName: showClipboardDrawer ? "doc.on.clipboard.fill" : "doc.on.clipboard")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(showClipboardDrawer ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
-                        .frame(width: 32, height: 32)
-                        .background(
-                            showClipboardDrawer ? OrbitColors.inkPill(scheme) : OrbitColors.subtleWell(scheme),
-                            in: Circle()
-                        )
-                }
-                .buttonStyle(.plain)
+                MenuBarHeaderIconButton(
+                    symbol: showClipboardDrawer ? "doc.on.clipboard.fill" : "doc.on.clipboard",
+                    active: showClipboardDrawer,
+                    helpText: "Clipboard History (⌥⇧V)",
+                    accessibilityLabel: "Toggle Clipboard History",
+                    action: toggleClipboardDrawer
+                )
                 .keyboardShortcut("v", modifiers: [.option, .shift])
-                .help("Clipboard History (⌥⇧V)")
-                .accessibilityLabel("Toggle Clipboard History")
 
-                Button {
-                    onOpenWindow(.settings)
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .frame(width: 32, height: 32)
-                        .background(OrbitColors.subtleWell(scheme), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Open Settings")
-                .accessibilityLabel("Open Settings")
+                MenuBarHeaderIconButton(
+                    symbol: "gearshape",
+                    active: false,
+                    helpText: "Open Settings",
+                    accessibilityLabel: "Open Settings",
+                    action: { onOpenWindow(.settings) }
+                )
             }
 
             if showClipboardDrawer {
@@ -184,32 +171,25 @@ struct MenuBarPopoverView: View {
                     }
                 } label: {
                     Text("Open Orbit")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
                 }
-                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+                .buttonStyle(OrbitPrimaryButtonStyle())
 
-                Button {
+                Button("Quit") {
                     NSApp.terminate(nil)
-                } label: {
-                    Text("Quit")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(OrbitColors.subtleWell(scheme), in: Capsule())
                 }
-                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+                .buttonStyle(OrbitSecondaryButtonStyle())
             }
-            .padding(.top, 2)
+            .padding(.top, 4)
         }
-        .padding(14)
+        .padding(16)
         .frame(width: 340)
         .fixedSize(horizontal: true, vertical: true)
-        .background(OrbitColors.cardSurface(scheme))
+        .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
+                .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+        }
         .preferredColorScheme(appearanceMode.preferredColorScheme)
         .onChange(of: model.isMenuBarPopoverVisible) { _, visible in
             if !visible {
@@ -241,10 +221,15 @@ struct MenuBarPopoverView: View {
     private var metricsPopoverBody: some View {
             // Segmented Tabs — strictly shows only enabled widgets
             if visibleTabs.count > 1 {
-                HStack(spacing: 2) {
+                HStack(spacing: 4) {
                     ForEach(visibleTabs) { tab in
                         let isSelected = activeTab == tab
-                        Button {
+                        MenuBarTabButton(
+                            label: shortTabLabel(tab),
+                            compact: visibleTabs.count > 4,
+                            isSelected: isSelected,
+                            namespace: tabNamespace
+                        ) {
                             confirmingPID = nil
                             if reduceMotion {
                                 model.selectedMenuBarTab = tab
@@ -253,28 +238,14 @@ struct MenuBarPopoverView: View {
                                     model.selectedMenuBarTab = tab
                                 }
                             }
-                        } label: {
-                            Text(shortTabLabel(tab))
-                                .font(.system(size: visibleTabs.count > 4 ? 10.5 : 11.5, weight: isSelected ? .semibold : .medium))
-                                .foregroundStyle(isSelected ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 5.5)
-                                .background {
-                                    if isSelected {
-                                        Capsule()
-                                            .fill(OrbitColors.inkPill(scheme))
-                                            .matchedGeometryEffect(id: "menuBarActiveTab", in: tabNamespace)
-                                    }
-                                }
-                                .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
                     }
                 }
-                .padding(3)
+                .padding(4)
                 .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                .overlay {
+                    Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                }
             }
 
             // Active Hero Metric Card
@@ -312,9 +283,9 @@ struct MenuBarPopoverView: View {
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     .frame(maxWidth: .infinity, minHeight: 72)
-                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 } else {
-                    VStack(spacing: 3.5) {
+                    VStack(spacing: 4) {
                         ForEach(sortedProcesses) { proc in
                             MenuBarProcessRow(
                                 process: proc,
@@ -403,30 +374,35 @@ struct MenuBarPopoverView: View {
                 .background(OrbitColors.subtleWell(scheme), in: Capsule())
             }
 
-            HStack(spacing: 7) {
+            HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 TextField("Filter clipboard (⌥⇧V)", text: $clipboardQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .focused($clipboardSearchFocused)
                 if !clipboardQuery.isEmpty {
                     Button {
                         clipboardQuery = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                            .font(.system(size: 12))
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Clear clipboard filter")
                 }
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
             .background(OrbitColors.subtleWell(scheme), in: Capsule())
             .overlay {
-                Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                Capsule().strokeBorder(
+                    clipboardSearchFocused ? OrbitColors.primaryIndigo(scheme) : OrbitColors.hairline(scheme),
+                    lineWidth: 1
+                )
             }
 
             if filteredClipboardItems.isEmpty {
@@ -970,37 +946,99 @@ private struct MenuBarProcessRow: View {
 
                 if process.isProtected {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
-                        .frame(width: 22, height: 22)
+                        .font(.system(size: 10))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .frame(width: 24, height: 24)
                         .help("Protected system process")
                         .accessibilityLabel("\(process.name) is protected")
                 } else {
-                    Button(action: onRequestConfirm) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(isHovering ? .white : OrbitColors.secondaryInk(scheme))
-                            .frame(width: 22, height: 22)
-                            .background(
-                                isHovering ? OrbitColors.danger(scheme) : Color.clear,
-                                in: Circle()
-                            )
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Quit \(process.name)")
-                    .accessibilityLabel("Quit \(process.name)")
+                    OrbitCloseCircleButton(
+                        action: onRequestConfirm,
+                        accessibilityLabel: "Quit \(process.name)",
+                        helpText: "Quit \(process.name)"
+                    )
                 }
             }
         }
-        .padding(.horizontal, 9)
-        .frame(height: 28)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .frame(minHeight: 32)
         .background(
             isHovering
-                ? OrbitColors.surfaceMuted(scheme).opacity(0.75)
+                ? OrbitColors.surfaceMuted(scheme).opacity(0.6)
                 : OrbitColors.subtleWell(scheme),
-            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+            in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous)
         )
+        .onHover { isHovering = $0 }
+    }
+}
+
+private struct MenuBarHeaderIconButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovering = false
+    let symbol: String
+    let active: Bool
+    let helpText: String
+    let accessibilityLabel: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(
+                    active
+                        ? OrbitColors.onInkPill(scheme)
+                        : (isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
+                )
+                .frame(width: 32, height: 32)
+                .background(
+                    active ? OrbitColors.inkPill(scheme) : OrbitColors.subtleWell(scheme),
+                    in: Circle()
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
+        .help(helpText)
+        .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+private struct MenuBarTabButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isHovering = false
+    let label: String
+    let compact: Bool
+    let isSelected: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.system(size: compact ? 10.5 : 11.5, weight: isSelected ? .semibold : .medium))
+                .foregroundStyle(
+                    isSelected
+                        ? OrbitColors.onInkPill(scheme)
+                        : (isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
+                )
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .background {
+                    if isSelected {
+                        Capsule()
+                            .fill(OrbitColors.inkPill(scheme))
+                            .matchedGeometryEffect(id: "menuBarActiveTab", in: namespace)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
         .onHover { isHovering = $0 }
     }
 }

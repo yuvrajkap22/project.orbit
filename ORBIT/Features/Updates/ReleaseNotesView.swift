@@ -24,8 +24,9 @@ struct ReleaseNotesView: View {
                     }
                     if !notes.dateLabel.isEmpty {
                         Text(notes.dateLabel)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.tertiary)
+                            .font(.system(size: 11, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                 }
                 Spacer()

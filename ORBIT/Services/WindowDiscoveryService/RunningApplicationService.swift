@@ -73,10 +73,12 @@ final class RunningApplicationService {
         sortOrder: SwitcherSortOrder = .recentlyUsed,
         excludedBundleIDs: Set<String> = []
     ) -> [SwitchableApplication] {
+        let selfPID = getpid()
         let apps = NSWorkspace.shared.runningApplications
             .filter { app in
                 app.activationPolicy == .regular
                     && !app.isTerminated
+                    && app.processIdentifier != selfPID
                     && !(app.bundleIdentifier.map { excludedBundleIDs.contains($0) } ?? false)
             }
             .map { app in
