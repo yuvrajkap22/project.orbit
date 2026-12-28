@@ -16,6 +16,10 @@ struct MenuBarPopoverView: View {
     @Namespace private var tabNamespace
 
     @State private var confirmingPID: Int32?
+    @State private var showClipboardDrawer = false
+    @State private var clipboardQuery = ""
+    @State private var copiedItemID: UUID?
+    @FocusState private var clipboardSearchFocused: Bool
 
     var onOpenWindow: (NavigationSection?) -> Void
 
@@ -125,13 +129,32 @@ struct MenuBarPopoverView: View {
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                 }
                 Spacer()
+
+                // Zero-space Clipboard History trigger (immediately left of Settings)
+                Button {
+                    toggleClipboardDrawer()
+                } label: {
+                    Image(systemName: showClipboardDrawer ? "doc.on.clipboard.fill" : "doc.on.clipboard")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(showClipboardDrawer ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                        .frame(width: 32, height: 32)
+                        .background(
+                            showClipboardDrawer ? OrbitColors.inkPill(scheme) : OrbitColors.subtleWell(scheme),
+                            in: Circle()
+                        )
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("v", modifiers: [.option, .shift])
+                .help("Clipboard History (⌥⇧V)")
+                .accessibilityLabel("Toggle Clipboard History")
+
                 Button {
                     onOpenWindow(.settings)
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 32, height: 32)
                         .background(OrbitColors.subtleWell(scheme), in: Circle())
                 }
                 .buttonStyle(.plain)
@@ -139,6 +162,83 @@ struct MenuBarPopoverView: View {
                 .accessibilityLabel("Open Settings")
             }
 
+            if showClipboardDrawer {
+                clipboardDrawerBody
+            } else {
+                metricsPopoverBody
+            }
+
+            // Footer
+            HStack(spacing: 8) {
+                Button {
+                    if showClipboardDrawer {
+                        onOpenWindow(.clipboard)
+                    } else {
+                        let target: NavigationSection = switch activeTab {
+                        case .cpu, .ram, .gpu: .systemMonitor
+                        case .battery: .battery
+                        case .network: .network
+                        case .disk: .storage
+                        }
+                        onOpenWindow(target)
+                    }
+                } label: {
+                    Text("Open Orbit")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
+                }
+                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+
+                Button {
+                    NSApp.terminate(nil)
+                } label: {
+                    Text("Quit")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                }
+                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(width: 340)
+        .fixedSize(horizontal: true, vertical: true)
+        .background(OrbitColors.cardSurface(scheme))
+        .preferredColorScheme(appearanceMode.preferredColorScheme)
+        .onChange(of: model.isMenuBarPopoverVisible) { _, visible in
+            if !visible {
+                showClipboardDrawer = false
+                clipboardQuery = ""
+                confirmingPID = nil
+            }
+        }
+    }
+
+    private func toggleClipboardDrawer() {
+        confirmingPID = nil
+        if reduceMotion {
+            showClipboardDrawer.toggle()
+        } else {
+            withAnimation(tabAnimation) {
+                showClipboardDrawer.toggle()
+            }
+        }
+        if showClipboardDrawer {
+            Task { @MainActor in
+                await Task.yield()
+                clipboardSearchFocused = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var metricsPopoverBody: some View {
             // Segmented Tabs — strictly shows only enabled widgets
             if visibleTabs.count > 1 {
                 HStack(spacing: 2) {
@@ -244,46 +344,174 @@ struct MenuBarPopoverView: View {
                     }
                 }
             }
+    }
 
-            // Footer
-            HStack(spacing: 8) {
+    // MARK: - Inline Clipboard Drawer (`⌥⇧V`)
+
+    private var filteredClipboardItems: [ClipboardItem] {
+        let q = clipboardQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = model.clipboard.items
+        let filtered: [ClipboardItem]
+        if q.isEmpty {
+            filtered = source
+        } else {
+            filtered = source.filter { item in
+                item.previewText.localizedCaseInsensitiveContains(q)
+                    || (item.sourceAppName?.localizedCaseInsensitiveContains(q) ?? false)
+            }
+        }
+        return Array(filtered.prefix(8))
+    }
+
+    private var clipboardDrawerBody: some View {
+        VStack(spacing: 8) {
+            HStack {
                 Button {
-                    let target: NavigationSection = switch activeTab {
-                    case .cpu, .ram, .gpu: .systemMonitor
-                    case .battery: .battery
-                    case .network: .network
-                    case .disk: .storage
+                    toggleClipboardDrawer()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("Back")
+                            .font(.system(size: 12, weight: .medium))
                     }
-                    onOpenWindow(target)
-                } label: {
-                    Text("Open Orbit")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(OrbitColors.subtleWell(scheme), in: Capsule())
                 }
-                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+                .buttonStyle(.plain)
 
-                Button {
-                    NSApp.terminate(nil)
-                } label: {
-                    Text("Quit")
+                Spacer()
+
+                Text("Clipboard")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+
+                Spacer()
+
+                Button("Clear") {
+                    model.clipboard.clearHistory(keepPinned: true)
+                    copiedItemID = nil
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(model.clipboard.items.isEmpty ? OrbitColors.tertiaryInk(scheme) : OrbitColors.danger(scheme))
+                .disabled(model.clipboard.items.isEmpty)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(OrbitColors.subtleWell(scheme), in: Capsule())
+            }
+
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                TextField("Filter clipboard (⌥⇧V)", text: $clipboardQuery)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .focused($clipboardSearchFocused)
+                if !clipboardQuery.isEmpty {
+                    Button {
+                        clipboardQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 7)
+            .background(OrbitColors.subtleWell(scheme), in: Capsule())
+            .overlay {
+                Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+            }
+
+            if filteredClipboardItems.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 20))
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                    Text(clipboardQuery.isEmpty ? "Clipboard history is empty" : "No matches for “\(clipboardQuery)”")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                    Text("Copy text, links, or images locally to see them here.")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                        .multilineTextAlignment(.center)
                 }
-                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+                .padding(.vertical, 26)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
+                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            } else {
+                VStack(spacing: 5) {
+                    ForEach(filteredClipboardItems) { item in
+                        let isCopied = copiedItemID == item.id
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.previewText)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                                    .lineLimit(2)
+                                    .truncationMode(.tail)
+                                HStack(spacing: 5) {
+                                    Text(item.sourceAppName ?? item.kind.rawValue)
+                                        .lineLimit(1)
+                                    Text("·")
+                                    Text(relativeTimestamp(item.createdAt))
+                                        .monospacedDigit()
+                                }
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            Button {
+                                model.clipboard.copyToPasteboard(item)
+                                copiedItemID = item.id
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .milliseconds(1400))
+                                    if copiedItemID == item.id {
+                                        copiedItemID = nil
+                                    }
+                                }
+                            } label: {
+                                Text(isCopied ? "Copied" : "Copy")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(isCopied ? OrbitColors.onLimeInk : OrbitColors.primaryInk(scheme))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(
+                                        isCopied ? OrbitColors.lime(scheme) : OrbitColors.cardSurface(scheme),
+                                        in: Capsule()
+                                    )
+                                    .overlay {
+                                        Capsule().stroke(isCopied ? Color.clear : OrbitColors.hairline(scheme), lineWidth: 1)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7.5)
+                        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
             }
-            .padding(.top, 2)
         }
-        .padding(14)
-        .frame(width: 340)
-        .fixedSize(horizontal: true, vertical: true)
-        .background(OrbitColors.cardSurface(scheme))
-        .preferredColorScheme(appearanceMode.preferredColorScheme)
+    }
+
+    private func relativeTimestamp(_ date: Date) -> String {
+        let elapsed = max(0, Int(Date.now.timeIntervalSince(date)))
+        if elapsed < 10 { return "Just now" }
+        if elapsed < 60 { return "\(elapsed)s ago" }
+        let mins = elapsed / 60
+        if mins < 60 { return "\(mins)m ago" }
+        let hours = mins / 60
+        if hours < 24 { return "\(hours)h ago" }
+        return "\(hours / 24)d ago"
     }
 
     private func shortTabLabel(_ tab: MenuBarPopoverTab) -> String {

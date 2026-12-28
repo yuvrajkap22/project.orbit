@@ -9,6 +9,9 @@ struct OrbitRootView: View {
     @AppStorage(OrbitPreferenceKey.appearance) private var appearance = OrbitAppearanceMode.system.rawValue
     @AppStorage(OrbitPreferenceKey.motionPreference) private var motionPreference = OrbitMotionPreference.system.rawValue
     @AppStorage(OrbitPreferenceKey.animationSpeed) private var animationSpeedRaw = OrbitAnimationSpeed.regular.rawValue
+    @AppStorage(OrbitPreferenceKey.featureNetworkEnabled) private var featureNetworkEnabled = true
+    @AppStorage(OrbitPreferenceKey.featureBatteryEnabled) private var featureBatteryEnabled = true
+    @AppStorage(OrbitPreferenceKey.featureStorageEnabled) private var featureStorageEnabled = true
 
     @State private var globalQuery = ""
     @State private var showSearchPopover = false
@@ -282,9 +285,15 @@ struct OrbitRootView: View {
                 railIconButton(section: .systemMonitor, icon: "cpu", help: "System Monitor")
                 railIconButton(section: .altTab, icon: "arrow.left.arrow.right", help: "⌥ Tab")
                 railIconButton(section: .clipboard, icon: "doc.on.clipboard", help: "Clipboard History")
-                railIconButton(section: .storage, icon: "internaldrive", help: "Disk Analyzer")
-                railIconButton(section: .network, icon: "antenna.radiowaves.left.and.right", help: "Network")
-                railIconButton(section: .battery, icon: "battery.75percent", help: "Battery & Power")
+                if featureStorageEnabled {
+                    railIconButton(section: .storage, icon: "internaldrive", help: "Disk Analyzer")
+                }
+                if featureNetworkEnabled {
+                    railIconButton(section: .network, icon: "antenna.radiowaves.left.and.right", help: "Network")
+                }
+                if featureBatteryEnabled {
+                    railIconButton(section: .battery, icon: "battery.75percent", help: "Battery & Power")
+                }
                 railIconButton(section: .settings, icon: "gearshape", help: "Settings")
             }
             .padding(5)

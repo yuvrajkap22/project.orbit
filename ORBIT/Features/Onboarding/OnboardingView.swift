@@ -11,17 +11,21 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage(OrbitPreferenceKey.appearance) private var appearance = OrbitAppearanceMode.system.rawValue
+    @AppStorage(OrbitPreferenceKey.featureNetworkEnabled) private var featureNetworkEnabled = true
+    @AppStorage(OrbitPreferenceKey.featureBatteryEnabled) private var featureBatteryEnabled = true
+    @AppStorage(OrbitPreferenceKey.featureStorageEnabled) private var featureStorageEnabled = true
 
     @State private var page = 0
     @State private var movingForward = true
     @State private var orbitalRotation: Double = 0
     @State private var pulseActive = false
     @State private var menuBarPreviewStage = 2
-    @State private var snapToggle = false
+    @State private var snapStep = 0
+    @State private var switcherIndex = 1
     @State private var waveTick: Double = 0
     let onFinish: () -> Void
 
-    private let totalPages = 8
+    private let totalPages = 9
     private let slideCurve = Animation.timingCurve(0.23, 1.0, 0.32, 1.0, duration: 0.30)
 
     var body: some View {
@@ -72,9 +76,10 @@ struct OnboardingView: View {
                     case 1: monitoringSlide
                     case 2: menuBarSlide
                     case 3: networkBatteryDiskSlide
-                    case 4: switcherSlide
-                    case 5: windowManagerSlide
-                    case 6: permissionsSlide
+                    case 4: clipboardSlide
+                    case 5: switcherSlide
+                    case 6: windowManagerSlide
+                    case 7: permissionsSlide
                     default: readySlide
                     }
                 }
@@ -157,12 +162,23 @@ struct OnboardingView: View {
         .onAppear {
             model.refreshPermissions()
             guard !reduceMotion else { return }
-            // One-shot crisp entrance animation — rests at 0% GPU/CPU when idle over frosted glass.
             withAnimation(slideCurve) {
                 orbitalRotation = 18
                 pulseActive = true
-                snapToggle = true
                 waveTick = 1
+            }
+        }
+        .task(id: reduceMotion) {
+            guard !reduceMotion else { return }
+            // Lightweight showcase loop active ONLY while Onboarding is visible.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(1250))
+                guard !Task.isCancelled else { break }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+                    switcherIndex = (switcherIndex + 1) % 3
+                    snapStep = (snapStep + 1) % 4
+                    waveTick = waveTick > 0.5 ? 0.0 : 1.0
+                }
             }
         }
     }
@@ -172,10 +188,11 @@ struct OnboardingView: View {
         case 0: "Welcome"
         case 1: "Live Telemetry"
         case 2: "Menu Bar"
-        case 3: "Network, Power & Storage"
-        case 4: "Window Switcher"
-        case 5: "Window Management"
-        case 6: "Privacy & Permissions"
+        case 3: "Optional Modules"
+        case 4: "Clipboard History"
+        case 5: "⌥ Tab"
+        case 6: "Window Management"
+        case 7: "Optional Permissions"
         default: "Ready"
         }
     }
@@ -217,13 +234,6 @@ struct OnboardingView: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 440)
             }
-
-            HStack(spacing: 10) {
-                featureChip("Local-first", symbol: "lock.shield")
-                featureChip("No account", symbol: "person.slash")
-                featureChip(model.hostInfo.chipName, symbol: "cpu")
-            }
-            .padding(.top, 4)
         }
     }
 
@@ -358,69 +368,137 @@ struct OnboardingView: View {
     }
 
     private var networkBatteryDiskSlide: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 22) {
             VStack(spacing: 6) {
-                Text("Network, power & storage.")
+                Text("Choose your modules.")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text("Built-in local insights — no cloud accounts, no Full Disk Access demanded upfront.")
+                Text("Keep only what you use. Features turned off here stay hidden in the sidebar.")
                     .font(.system(size: 14.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
+                    .frame(maxWidth: 470)
             }
 
-            HStack(spacing: 14) {
-                spotlightTile(
-                    symbol: "arrow.down.arrow.up.circle.fill",
+            HStack(alignment: .stretch, spacing: 14) {
+                optionalModuleCard(
+                    symbol: "wifi",
                     title: "Network",
-                    detail: "Live ↓/↑ speeds, interfaces & session totals",
-                    tint: OrbitColors.signal(scheme)
+                    detail: "Live ↓/↑ speeds & interfaces",
+                    tint: OrbitColors.signal(scheme),
+                    isOn: $featureNetworkEnabled
                 )
-                spotlightTile(
+                optionalModuleCard(
                     symbol: "battery.100percent.bolt",
                     title: "Battery & Power",
-                    detail: "Cycle count, state & Keep-Awake timer",
-                    tint: OrbitColors.accent(scheme)
+                    detail: "Health, energy & Keep Awake",
+                    tint: OrbitColors.accent(scheme),
+                    isOn: $featureBatteryEnabled
                 )
-                spotlightTile(
+                optionalModuleCard(
                     symbol: "internaldrive.fill",
                     title: "Disk Analyzer",
-                    detail: "Symlink-safe scan & recoverable Trash cleanup",
-                    tint: OrbitColors.warning(scheme)
+                    detail: "Safe scan & Trash cleanup",
+                    tint: OrbitColors.warning(scheme),
+                    isOn: $featureStorageEnabled
                 )
             }
+            .frame(height: 158)
+        }
+    }
+
+    private var clipboardSlide: some View {
+        let enabled = !model.clipboard.config.isPaused
+        return HStack(spacing: 34) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Private clipboard\nhistory.")
+                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Search copied text, links, and images stored strictly on this Mac. Password managers are skipped automatically.")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle(
+                    "Enable Clipboard History",
+                    isOn: Binding(
+                        get: { !model.clipboard.config.isPaused },
+                        set: { model.clipboard.setPaused(!$0) }
+                    )
+                )
+                .toggleStyle(.switch)
+                .tint(OrbitColors.primaryIndigo(scheme))
+                .font(.system(size: 12.5, weight: .semibold))
+                .padding(.top, 4)
+            }
+            .frame(maxWidth: 270, alignment: .leading)
+
+            VStack(spacing: 8) {
+                ForEach(0..<3, id: \.self) { idx in
+                    HStack(spacing: 10) {
+                        Image(systemName: idx == 0 ? "link" : (idx == 1 ? "doc.text" : "photo"))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(enabled ? OrbitColors.primaryIndigo(scheme) : .secondary)
+                            .frame(width: 28, height: 28)
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        VStack(alignment: .leading, spacing: 3) {
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.primary.opacity(idx == 0 && enabled ? 0.35 : 0.16))
+                                .frame(width: idx == 1 ? 110 : 140, height: 7)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.primary.opacity(0.10))
+                                .frame(width: 82, height: 5)
+                        }
+                        Spacer()
+                    }
+                    .padding(10)
+                    .background(
+                        (idx == (switcherIndex % 3) && enabled)
+                            ? OrbitColors.primaryIndigo(scheme).opacity(0.12)
+                            : Color.primary.opacity(0.045),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(
+                                (idx == (switcherIndex % 3) && enabled) ? OrbitColors.primaryIndigo(scheme).opacity(0.45) : Color.primary.opacity(0.08),
+                                lineWidth: 1
+                            )
+                    }
+                }
+            }
+            .frame(width: 248)
+            .opacity(enabled ? 1.0 : 0.5)
         }
     }
 
     private var switcherSlide: some View {
         HStack(spacing: 34) {
             VStack(alignment: .leading, spacing: 12) {
-                OrbitKeycap(label: "⌘ ⇥")
-                Text("Unified switcher,\nyour shortcut.")
+                OrbitKeycap(label: "⌥ ⇥")
+                Text("Instant ⌥ Tab\nswitching.")
                     .font(.system(size: 29, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Switch by running app today. Milestone 5 adds individual window thumbnails, MRU ordering, and optional ⌘+Tab replacement.")
+                Text("Hold ⌥ Tab to cycle apps or individual windows with live previews or crisp icons. Release to switch immediately.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: 260, alignment: .leading)
 
-            AnimatedSwitcherMockup(shifted: snapToggle, tint: OrbitColors.signal(scheme))
-                .frame(width: 260, height: 170)
+            AnimatedSwitcherMockup(activeIndex: switcherIndex, tint: OrbitColors.primaryIndigo(scheme))
+                .frame(width: 268, height: 170)
         }
     }
 
     private var windowManagerSlide: some View {
         HStack(spacing: 34) {
-            AnimatedWindowSnapMockup(isRight: snapToggle, tint: OrbitColors.accent(scheme))
+            AnimatedWindowSnapMockup(step: snapStep, tint: OrbitColors.accent(scheme))
                 .frame(width: 270, height: 175)
 
             VStack(alignment: .leading, spacing: 12) {
                 OrbitKeycap(label: "⌃ ⌥ →")
-                Text("Intentional\nwindow snapping.")
+                Text("Clean window\nsnapping.")
                     .font(.system(size: 29, weight: .bold, design: .rounded))
-                Text("Milestone 6 delivers snapping, custom layouts, and dead-zone hysteresis so tiny accidental drags never trigger full-screen.")
+                Text("Snap windows into halves, thirds, quarters, or custom layouts right from Settings → ⌥ Tab.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -436,13 +514,13 @@ struct OnboardingView: View {
                 .foregroundStyle(OrbitColors.accent(scheme))
 
             VStack(spacing: 6) {
-                Text("Privacy stays on your Mac.")
+                Text("Optional permissions.")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text("CPU, RAM, GPU, network, battery, and storage work right now with zero permissions.")
+                Text("Skip these anytime — CPU, RAM, GPU, network, battery, and storage all work with zero permissions.")
                     .font(.system(size: 14.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 460)
+                    .frame(maxWidth: 470)
             }
 
             HStack(spacing: 12) {
@@ -563,28 +641,73 @@ struct OnboardingView: View {
         }
     }
 
+    private func optionalModuleCard(symbol: String, title: String, detail: String, tint: Color, isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: symbol)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(isOn.wrappedValue ? tint : .secondary)
+                    .frame(width: 34, height: 34)
+                    .background((isOn.wrappedValue ? tint : Color.primary).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Spacer()
+                Toggle(title, isOn: isOn)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .tint(OrbitColors.primaryIndigo(scheme))
+            }
+            Spacer(minLength: 0)
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+            Text(detail)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.primary.opacity(scheme == .dark ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(isOn.wrappedValue ? tint.opacity(0.45) : Color.primary.opacity(scheme == .dark ? 0.12 : 0.08), lineWidth: 1)
+        }
+    }
+
     private func permissionBadge(title: String, granted: Bool, settingsURL: String) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: granted ? "checkmark.circle.fill" : "clock")
                     .foregroundStyle(granted ? OrbitColors.accent(scheme) : .secondary)
                 Text(title).font(.system(size: 13, weight: .semibold))
             }
             if granted {
-                Text("Granted").font(.system(size: 11.5)).foregroundStyle(OrbitColors.accent(scheme))
+                Text("Granted")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(OrbitColors.onLimeInk)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3.5)
+                    .background(OrbitColors.lime(scheme), in: Capsule())
             } else {
                 Button("Open Settings") {
                     if let url = URL(string: settingsURL) {
                         NSWorkspace.shared.open(url)
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .background(Color.primary.opacity(scheme == .dark ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
+        .background(Color.primary.opacity(scheme == .dark ? 0.07 : 0.045), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.primary.opacity(scheme == .dark ? 0.12 : 0.08), lineWidth: 1)
+        }
     }
 }
 
@@ -634,13 +757,20 @@ private struct AnimatedWaveformBar: View {
 }
 
 private struct AnimatedWindowSnapMockup: View {
-    let isRight: Bool
+    let step: Int
     let tint: Color
 
     var body: some View {
         GeometryReader { proxy in
             let w = proxy.size.width
             let h = proxy.size.height
+            let pad: CGFloat = 8
+            let frame: (x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) = switch step % 4 {
+            case 0: (pad, pad, (w - pad * 3) / 2, h - pad * 2)                       // Left half
+            case 1: (w / 2 + pad / 2, pad, (w - pad * 3) / 2, h - pad * 2)           // Right half
+            case 2: (w / 2 + pad / 2, pad, (w - pad * 3) / 2, (h - pad * 3) / 2)     // Top-right quarter
+            default: (pad, pad, w - pad * 2, h - pad * 2)                            // Full
+            }
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.primary.opacity(0.05))
@@ -653,31 +783,38 @@ private struct AnimatedWindowSnapMockup: View {
                     .fill(tint.opacity(0.24))
                     .overlay {
                         RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .stroke(tint.opacity(0.55), lineWidth: 1.2)
+                            .stroke(tint.opacity(0.65), lineWidth: 1.4)
                     }
-                    .frame(width: w * 0.46, height: h - 14)
-                    .offset(x: isRight ? w * 0.54 - 7 : 7, y: 7)
+                    .frame(width: frame.w, height: frame.h)
+                    .offset(x: frame.x, y: frame.y)
             }
         }
     }
 }
 
 private struct AnimatedSwitcherMockup: View {
-    let shifted: Bool
+    let activeIndex: Int
     let tint: Color
+
+    private let symbols = ["safari", "terminal.fill", "folder.fill"]
 
     var body: some View {
         HStack(spacing: 12) {
             ForEach(0..<3, id: \.self) { idx in
-                let active = (idx == (shifted ? 2 : 1))
+                let active = (idx == activeIndex % 3)
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(active ? tint.opacity(0.24) : Color.primary.opacity(0.06))
+                    .fill(active ? tint.opacity(0.22) : Color.primary.opacity(0.06))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(active ? tint.opacity(0.75) : Color.primary.opacity(0.14), lineWidth: active ? 1.5 : 1)
+                            .stroke(active ? tint.opacity(0.85) : Color.primary.opacity(0.14), lineWidth: active ? 1.8 : 1)
                     }
-                    .frame(width: 66, height: 66)
-                    .scaleEffect(active ? 1.12 : 0.96)
+                    .overlay {
+                        Image(systemName: symbols[idx])
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(active ? tint : .secondary)
+                    }
+                    .frame(width: 68, height: 68)
+                    .scaleEffect(active ? 1.12 : 0.94)
             }
         }
         .padding(.horizontal, 18)
