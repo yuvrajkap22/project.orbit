@@ -279,6 +279,7 @@ struct OrbitRootView: View {
             VStack(spacing: 6) {
                 railIconButton(section: .overview, icon: "square.grid.2x2", help: "Overview")
                 railIconButton(section: .systemMonitor, icon: "cpu", help: "System Monitor")
+                railIconButton(section: .altTab, icon: "arrow.left.arrow.right", help: "⌥ Tab")
                 railIconButton(section: .clipboard, icon: "doc.on.clipboard", help: "Clipboard History")
                 railIconButton(section: .storage, icon: "internaldrive", help: "Disk Analyzer")
                 railIconButton(section: .network, icon: "antenna.radiowaves.left.and.right", help: "Network")
@@ -353,6 +354,7 @@ struct OrbitRootView: View {
         switch model.selectedSection {
         case .overview: OverviewView()
         case .systemMonitor: SystemMonitorView()
+        case .altTab: AltTabView()
         case .clipboard: ClipboardView(clipboard: model.clipboard)
         case .storage: DiskAnalyzerView()
         case .battery: BatteryView(keepAwake: model.keepAwake)

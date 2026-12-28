@@ -1,12 +1,11 @@
 {
-  "version": "1.1",
-  "headline": "Orbit v1.1 — Polish, Alerts & Lower Footprint",
+  "version": "1.1.2",
+  "headline": "Orbit v1.1.2 — Dedicated ⌥ Tab Section",
   "releaseNotes": [
-    "Optional local battery threshold and full-charge notifications",
-    "Orbit Bento flat pill dropdown controls and streamlined Settings",
-    "Dedicated Orbit Pro Benefits view and offline Ed25519 license key guide",
-    "Lower background CPU/RAM usage with bounded icon caching",
-    "Removed exposed update URL field and Upcoming placeholder tab"
+    "Added dedicated ⌥ Tab sidebar section with animated Horizontal Strip, Compact Grid, and Vertical List preview cards",
+    "Added App Icons vs Live Thumbnails toggle, hotkey picker, ⌘ + Tab replacement, sort order, monitor placement, and excluded apps",
+    "Removed Switch windows button and ⌥ Tab HUD toggle from the main Overview dashboard to keep it focused on CPU & RAM",
+    "Updated in-app Release Notes and live update feed verification"
   ],
   "publishedAt": "2026-12-29",
   "downloadURL": "https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg"

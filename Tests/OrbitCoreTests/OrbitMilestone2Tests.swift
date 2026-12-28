@@ -45,8 +45,8 @@ final class OrbitMilestone2Tests: XCTestCase {
     }
 
     func testNavigationSectionsMatchCurrentSpec() {
-        // Window Switcher and Window Management live as toggles/controls inside Settings.
-        XCTAssertEqual(NavigationSection.allCases.count, 7)
+        // Overview, System Monitor, ⌥ Tab, Clipboard, Storage, Battery & Power, Network, Settings.
+        XCTAssertEqual(NavigationSection.allCases.count, 8)
         for section in NavigationSection.allCases {
             XCTAssertFalse(section.icon.isEmpty)
             XCTAssertFalse(section.summary.isEmpty)

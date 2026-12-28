@@ -113,14 +113,14 @@ public enum OrbitReleaseHistory {
     public static func current(version: String) -> OrbitReleaseNotes {
         OrbitReleaseNotes(
             version: version,
-            dateLabel: "28 December 2026",
-            headline: "Native floating switcher, updates, and verified monitoring.",
+            dateLabel: "29 December 2026",
+            headline: "Dedicated ⌥ Tab section, cleaner dashboard, and v1.1.2 polish.",
             highlights: [
-                "Rebuilt floating Window Switcher with individual translucent macOS glass cards, instant keyboard navigation, search (⌥S), and optional ⌘+Tab replacement.",
-                "Added native in-app Update Notice popover and Release Notes viewer (supports local post-update notices and optional HTTPS update feeds).",
-                "Aligned Memory Used and per-process memory footprint directly with macOS Activity Monitor formulas.",
-                "Added Network monitoring, Battery & Power analytics with Keep-Awake timer, and symlink-safe Disk Analyzer with recoverable Move to Trash.",
-                "Cut idle CPU usage by replacing continuous glass animations with crisp one-shot transitions and cached menu-bar chip icons."
+                "Added dedicated ⌥ Tab sidebar section with animated Horizontal Strip, Compact Grid, and Vertical List layout previews.",
+                "Added App icons vs. Live thumbnails toggle, hotkey picker, optional ⌘+Tab replacement, sorting, display placement, and excluded apps.",
+                "Removed Switch windows button and ⌥ Tab HUD toggle from the main Overview dashboard to keep it focused on CPU & RAM.",
+                "Added optional local battery alerts, flat Orbit Bento pill pickers, and bounded icon caching.",
+                "Verified live Check for Updates against https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json."
             ]
         )
     }

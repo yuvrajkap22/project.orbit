@@ -3,6 +3,7 @@ import SwiftUI
 public enum NavigationSection: String, CaseIterable, Identifiable, Sendable {
     case overview = "Overview"
     case systemMonitor = "System Monitor"
+    case altTab = "⌥ Tab"
     case clipboard = "Clipboard"
     case storage = "Storage"
     case battery = "Battery & Power"
@@ -14,6 +15,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .overview: "circle.grid.2x2"
         case .systemMonitor: "waveform.path.ecg"
+        case .altTab: "arrow.left.arrow.right"
         case .clipboard: "doc.on.clipboard"
         case .storage: "internaldrive"
         case .battery: "battery.75percent"
@@ -26,11 +28,12 @@ public enum NavigationSection: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .overview: "Live snapshot of CPU, memory, swap, and active apps."
         case .systemMonitor: "Detailed processor, memory composition, and history."
+        case .altTab: "Configure ⌥ Tab switching, layout previews, and window snapping."
         case .clipboard: "Local-only clipboard history with privacy controls."
         case .storage: "Categorized disk usage and safe cleanup workflows."
         case .battery: "Power source, battery health, and keep-awake controls."
         case .network: "Live throughput, interfaces, and traffic trends."
-        case .settings: "Appearance, monitoring, ⌥ Tab, permissions, and entitlements."
+        case .settings: "Appearance, monitoring, permissions, and license."
         }
     }
 }

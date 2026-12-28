@@ -306,43 +306,31 @@ struct OverviewView: View {
                     LivePulseWaveform(values: cpuSeries.map { $0.value / 100.0 }, stroke: OrbitColors.secondaryInk(scheme))
                         .frame(height: 30)
 
-                    // Action row: `Switch windows ⌥Tab` + real Keep Awake toggle
+                    // Action row: Keep Awake toggle (⌥ Tab lives in its own sidebar section)
                     HStack(spacing: 8) {
-                        Button {
-                            model.previewSwitcherOverlay(mode: .windows)
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text("Switch windows")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                Text(model.switcherConfig.hotkeyPreset.displayName)
-                                    .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                                    .opacity(0.88)
-                            }
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
-                        }
-                        .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
-
                         Button {
                             let next: KeepAwakeDuration = model.keepAwake.activeDuration == .off ? .hour1 : .off
                             model.keepAwake.setDuration(next, preventDisplaySleep: true)
                         } label: {
-                            Image(systemName: model.keepAwake.activeDuration == .off ? "cup.and.saucer" : "bolt.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(model.keepAwake.activeDuration == .off ? OrbitColors.primaryInk(scheme) : .white)
-                                .frame(width: 40, height: 40)
-                                .background(
-                                    model.keepAwake.activeDuration == .off ? OrbitColors.cardSurface(scheme) : OrbitColors.warning(scheme),
-                                    in: Circle()
-                                )
-                                .overlay {
-                                    Circle().stroke(
-                                        model.keepAwake.activeDuration == .off ? OrbitColors.hairline(scheme) : .clear,
-                                        lineWidth: 1
-                                    )
+                            HStack(spacing: 8) {
+                                Image(systemName: model.keepAwake.activeDuration == .off ? "cup.and.saucer" : "bolt.fill")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text(model.keepAwake.activeDuration == .off ? "Keep Awake (1h)" : "Awake · \(OrbitFormat.countdown(model.keepAwake.remainingSeconds))")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(model.keepAwake.activeDuration == .off ? OrbitColors.primaryInk(scheme) : .white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(
+                                model.keepAwake.activeDuration == .off ? OrbitColors.cardSurface(scheme) : OrbitColors.warning(scheme),
+                                in: Capsule()
+                            )
+                            .overlay {
+                                if model.keepAwake.activeDuration == .off {
+                                    Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1)
                                 }
+                            }
                         }
                         .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
                         .help(model.keepAwake.activeDuration == .off ? "Keep Awake for 1 hour" : "Disable Keep Awake")
@@ -410,38 +398,6 @@ struct OverviewView: View {
                             .monospacedDigit()
                     }
                     memorySegmentedPillBar
-                }
-
-                // Real `Option + Tab HUD` Switch Row
-                HStack(spacing: 12) {
-                    Image(systemName: "command")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .frame(width: 36, height: 36)
-                        .background(OrbitColors.subtleWell(scheme), in: Circle())
-                    VStack(alignment: .leading, spacing: 1.5) {
-                        Text("\(model.switcherConfig.hotkeyPreset.displayName) HUD")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(OrbitColors.primaryInk(scheme))
-                        Text("Instant window switcher")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                    }
-                    Spacer()
-                    Toggle(
-                        "Toggle global window switcher hotkey",
-                        isOn: Binding(
-                            get: { model.switcherConfig.enableGlobalHotkey },
-                            set: { enabled in
-                                var updated = model.switcherConfig
-                                updated.enableGlobalHotkey = enabled
-                                model.updateSwitcherConfig(updated)
-                            }
-                        )
-                    )
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .tint(OrbitColors.primaryIndigo(scheme))
                 }
 
                 Divider().overlay(OrbitColors.hairline(scheme))
