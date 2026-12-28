@@ -30,7 +30,7 @@ public enum NavigationSection: String, CaseIterable, Identifiable, Sendable {
         case .storage: "Categorized disk usage and safe cleanup workflows."
         case .battery: "Power source, battery health, and keep-awake controls."
         case .network: "Live throughput, interfaces, and traffic trends."
-        case .settings: "Appearance, monitoring, window switcher, permissions, and entitlements."
+        case .settings: "Appearance, monitoring, ⌥ Tab, permissions, and entitlements."
         }
     }
 }

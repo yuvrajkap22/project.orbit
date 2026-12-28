@@ -107,7 +107,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .appearance: "Appearance"
         case .monitoring: "Monitoring"
         case .menuBar: "Menu Bar"
-        case .windowSwitcher: "Switcher"
+        case .windowSwitcher: "⌥ Tab"
         case .shortcuts: "Shortcuts"
         case .privacy: "Privacy"
         case .license: "License"
@@ -121,7 +121,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .appearance: "Appearance"
         case .monitoring: "System Monitoring"
         case .menuBar: "Menu Bar"
-        case .windowSwitcher: "Window Switcher"
+        case .windowSwitcher: "⌥ Tab Switcher"
         case .shortcuts: "Keyboard Shortcuts"
         case .privacy: "Privacy & Permissions"
         case .license: "Orbit Pro"
@@ -290,7 +290,7 @@ private struct SettingsDetail: View {
                 }
             }
 
-            OrbitGroupedSection("Window Switcher") {
+            OrbitGroupedSection("⌥ Tab") {
                 OrbitSettingsRow(title: "List width") {
                     Picker(
                         "List width",
@@ -503,7 +503,7 @@ private struct SettingsDetail: View {
         VStack(spacing: 16) {
             OrbitGroupedSection {
                 OrbitSettingsRow(
-                    title: "Enable window switcher hotkey",
+                    title: "Enable ⌥ Tab switcher",
                     subtitle: "Hold modifier and tap Tab repeatedly; release modifier to switch."
                 ) {
                     HStack(spacing: 10) {
@@ -997,9 +997,9 @@ private struct SettingsDetail: View {
 
     private var shortcutsControls: some View {
         VStack(spacing: 16) {
-            OrbitGroupedSection("Window Switcher") {
+            OrbitGroupedSection("⌥ Tab") {
                 OrbitShortcutRow(
-                    title: "Open Window Switcher / Next",
+                    title: "Open ⌥ Tab / Next Window",
                     keyLabel: model.switcherConfig.enableGlobalHotkey ? model.switcherConfig.hotkeyPreset.displayName : "None",
                     onClear: model.switcherConfig.enableGlobalHotkey ? {
                         var updated = model.switcherConfig

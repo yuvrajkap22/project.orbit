@@ -183,26 +183,8 @@ struct OrbitRootView: View {
 
             Spacer(minLength: 8)
 
-            // Right: Primary `Open Switcher` CTA + Appearance toggle + Real Alerts popover
+            // Right: Appearance toggle + Real Alerts popover
             HStack(spacing: 8) {
-                Button {
-                    model.previewSwitcherOverlay(mode: model.switcherMode)
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("Open Switcher")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 15)
-                    .padding(.vertical, 9)
-                    .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
-                }
-                .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
-                .help("Open floating Window Switcher HUD")
-
                 Button {
                     cycleAppearance()
                 } label: {
