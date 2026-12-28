@@ -379,7 +379,7 @@ struct OnboardingView: View {
                     .frame(maxWidth: 470)
             }
 
-            HStack(alignment: .stretch, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
                 optionalModuleCard(
                     symbol: "wifi",
                     title: "Network",
