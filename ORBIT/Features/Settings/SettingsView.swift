@@ -35,7 +35,7 @@ struct SettingsView: View {
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
 
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 2) {
+                    HStack(spacing: 4) {
                         ForEach(SettingsCategory.allCases) { category in
                             let isSelected = selection == category
                             Button {
@@ -44,29 +44,27 @@ struct SettingsView: View {
                                 }
                             } label: {
                                 Text(category.shortLabel)
-                                    .font(.system(size: 12, weight: isSelected ? .medium : .regular))
-                                    .foregroundStyle(isSelected ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
+                                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                    .foregroundStyle(isSelected ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
                                     .background {
                                         if isSelected {
-                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                .fill(OrbitColors.groupedSurface(scheme))
-                                                .overlay {
-                                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                                        .stroke(OrbitColors.hairline(scheme), lineWidth: 0.75)
-                                                }
-                                                .shadow(color: .black.opacity(scheme == .dark ? 0.2 : 0.04), radius: 1, y: 0.5)
+                                            Capsule()
+                                                .fill(OrbitColors.inkPill(scheme))
                                                 .matchedGeometryEffect(id: "settingsCategoryPill", in: tabNamespace)
                                         }
                                     }
-                                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(3)
-                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(4)
+                    .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                    .overlay {
+                        Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                    }
                 }
             }
             .padding(.horizontal, OrbitTheme.Spacing.page)
@@ -951,19 +949,19 @@ private struct SettingsDetail: View {
                 OrbitShortcutRow(title: "Open Settings", keyLabel: "⌘ ,")
             }
 
-            OrbitGroupedSection("Window Manager & Clipboard (Planned)") {
+            OrbitGroupedSection("Window Manager & Clipboard") {
                 OrbitShortcutRow(
                     title: "Window Snapping & Layouts",
                     keyLabel: "⌃ ⌥ ← / →",
-                    badge: "Milestone 6",
-                    badgeTint: OrbitColors.secondaryInk(scheme)
+                    badge: model.windowMgmtConfig.enabled ? "Active" : "Optional",
+                    badgeTint: model.windowMgmtConfig.enabled ? OrbitColors.accent(scheme) : OrbitColors.secondaryInk(scheme)
                 )
                 OrbitRowDivider()
                 OrbitShortcutRow(
                     title: "Open Clipboard History",
-                    keyLabel: "⇧ ⌘ V",
-                    badge: "Milestone 7",
-                    badgeTint: OrbitColors.secondaryInk(scheme)
+                    keyLabel: "⌥ ⇧ V",
+                    badge: model.clipboard.config.isPaused ? "Paused" : "Active",
+                    badgeTint: model.clipboard.config.isPaused ? OrbitColors.warning(scheme) : OrbitColors.accent(scheme)
                 )
             }
         }
@@ -1077,6 +1075,52 @@ private struct SettingsDetail: View {
 
     private var aboutControls: some View {
         VStack(spacing: 16) {
+            OrbitGroupedSection("About This Mac") {
+                OrbitSettingsRow(title: "Chipset") {
+                    Text(model.hostInfo.chipName)
+                        .font(OrbitTypography.monoValue)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                }
+                OrbitRowDivider()
+                OrbitSettingsRow(title: "Memory (RAM)") {
+                    Text(OrbitFormat.memoryBytes(model.snapshot.memory.physicalBytes))
+                        .font(OrbitTypography.monoValue)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                }
+                OrbitRowDivider()
+                OrbitSettingsRow(title: "Software version") {
+                    Text("macOS \(model.hostInfo.osVersion)")
+                        .font(OrbitTypography.monoValue)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                }
+                OrbitRowDivider()
+                OrbitSettingsRow(title: "Storage") {
+                    let vol = model.snapshot.diskVolume
+                    Text(vol.totalBytes > 0
+                         ? "\(OrbitFormat.diskBytes(vol.availableBytes)) free of \(OrbitFormat.diskBytes(vol.totalBytes))"
+                         : "Unavailable")
+                        .font(OrbitTypography.monoValue)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                }
+                OrbitRowDivider()
+                OrbitSettingsRow(title: "Battery health") {
+                    let bat = model.snapshot.battery
+                    let label: String = {
+                        if !bat.hasInternalBattery { return "AC Desktop Power" }
+                        if let hp = bat.healthPercent { return String(format: "%.1f%%", hp) }
+                        if let maxPct = bat.maxCapacityPercent { return "\(maxPct)%" }
+                        return "Unavailable"
+                    }()
+                    Text(label)
+                        .font(OrbitTypography.monoValue)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
+                }
+            }
+
             OrbitGroupedSection {
                 HStack(spacing: 14) {
                     OrbitMark(size: 48, style: .appBadge)
@@ -1089,18 +1133,6 @@ private struct SettingsDetail: View {
                     Spacer()
                 }
                 .padding(16)
-                OrbitRowDivider()
-                OrbitSettingsRow(title: "Chip") {
-                    Text(model.hostInfo.chipName).foregroundStyle(OrbitColors.secondaryInk(scheme))
-                }
-                OrbitRowDivider()
-                OrbitSettingsRow(title: "Cores") {
-                    Text(model.hostInfo.topologySummary).foregroundStyle(OrbitColors.secondaryInk(scheme))
-                }
-                OrbitRowDivider()
-                OrbitSettingsRow(title: "macOS") {
-                    Text(model.hostInfo.osVersion).foregroundStyle(OrbitColors.secondaryInk(scheme))
-                }
             }
 
             OrbitGroupedSection("Software Updates") {

@@ -64,20 +64,10 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 18) {
                 // Page Title Row (matches Stitch OrbitBentoApp.html)
                 HStack(alignment: .center, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("Device performance")
-                            .font(.system(size: 28, weight: .semibold, design: .rounded))
-                            .tracking(-0.5)
-                            .foregroundStyle(OrbitColors.primaryInk(scheme))
-
-                        Text("macOS \(model.hostInfo.osVersion) · \(model.hostInfo.chipName)")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 4.5)
-                            .background(OrbitColors.cardSurface(scheme), in: Capsule())
-                            .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
-                    }
+                    Text("Device performance")
+                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .tracking(-0.5)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
 
                     Spacer()
 
@@ -159,7 +149,7 @@ struct OverviewView: View {
     // MARK: - Column 1: Tall Device Hero Card
 
     private var deviceHeroCard: some View {
-        stitchCard(padding: 20) {
+        stitchCard(padding: 24) {
             VStack(alignment: .leading, spacing: 18) {
                 // Header
                 HStack {
@@ -246,7 +236,6 @@ struct OverviewView: View {
                             .frame(width: 120, height: 120)
 
                         OrbitMark(size: 64, style: .appBadge)
-                            .shadow(color: OrbitColors.primaryIndigo(scheme).opacity(0.22), radius: 14, y: 6)
 
                         Circle()
                             .fill(OrbitColors.lime(scheme))
@@ -337,11 +326,11 @@ struct OverviewView: View {
                         .accessibilityLabel(model.keepAwake.activeDuration == .off ? "Enable Keep Awake" : "Disable Keep Awake")
                     }
                 }
-                .padding(14)
-                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(16)
+                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
                 }
             }
         }
@@ -351,7 +340,7 @@ struct OverviewView: View {
     // MARK: - Column 2: System Indicators Card
 
     private var systemIndicatorsCard: some View {
-        stitchCard(padding: 20) {
+        stitchCard(padding: 24) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     HStack(spacing: 8) {
@@ -443,9 +432,9 @@ struct OverviewView: View {
                                         .monospacedDigit()
                                         .frame(width: 48, alignment: .trailing)
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
@@ -479,7 +468,7 @@ struct OverviewView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
-        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var memorySegmentedPillBar: some View {
@@ -501,7 +490,7 @@ struct OverviewView: View {
     // MARK: - Column 3: Storage + CPU & RAM Wave Chart + Network I/O
 
     private var storageBentoCard: some View {
-        stitchCard(padding: 18) {
+        stitchCard(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     HStack(spacing: 8) {
@@ -558,7 +547,7 @@ struct OverviewView: View {
     }
 
     private var cpuRamWaveCard: some View {
-        stitchCard(padding: 18) {
+        stitchCard(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     HStack(spacing: 8) {
@@ -626,7 +615,7 @@ struct OverviewView: View {
         Button {
             model.selectedSection = .network
         } label: {
-            stitchCard(padding: 18) {
+            stitchCard(padding: 16) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         HStack(spacing: 8) {
@@ -647,9 +636,11 @@ struct OverviewView: View {
                     HStack(spacing: 12) {
                         Text(snapshot.network.isWarm ? "↓ \(OrbitFormat.compactRate(snapshot.network.downloadBytesPerSecond))/s" : "↓ —")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                         Text(snapshot.network.isWarm ? "↑ \(OrbitFormat.compactRate(snapshot.network.uploadBytesPerSecond))/s" : "↑ —")
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         Spacer()
                     }
@@ -687,14 +678,14 @@ struct OverviewView: View {
 
     // MARK: - Helpers
 
-    private func stitchCard<Content: View>(padding: CGFloat = 18, @ViewBuilder content: () -> Content) -> some View {
+    private func stitchCard<Content: View>(padding: CGFloat = 16, @ViewBuilder content: () -> Content) -> some View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: OrbitTheme.Radius.large, style: .continuous)
-                    .stroke(OrbitColors.hairline(scheme), lineWidth: 1)
+                    .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
             }
     }
 
