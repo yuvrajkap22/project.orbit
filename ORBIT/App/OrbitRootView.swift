@@ -38,7 +38,7 @@ struct OrbitRootView: View {
 
     private var microAnimation: Animation? {
         guard !reduceMotion else { return nil }
-        return .timingCurve(0.23, 1, 0.32, 1, duration: max(0.08, 0.14 * speedScale))
+        return .timingCurve(0.22, 1, 0.36, 1, duration: max(0.08, 0.15 * speedScale))
     }
 
     private var activeAlertCount: Int {
@@ -61,7 +61,7 @@ struct OrbitRootView: View {
                     .padding(.top, 16)
 
                 // Main workspace: Slim Left Vertical Icon Rail + Active Content
-                HStack(alignment: .top, spacing: 18) {
+                HStack(alignment: .top, spacing: 16) {
                     slimIconRail
                         .padding(.top, 4)
 
@@ -71,7 +71,7 @@ struct OrbitRootView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 24)
-                .padding(.bottom, 18)
+                .padding(.bottom, 16)
                 .animation(microAnimation, value: model.selectedSection)
             }
         }
@@ -110,14 +110,15 @@ struct OrbitRootView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Go to Orbit Overview")
 
-                // Primary 2-section switcher (`System`, `Monitor`) — Switcher & Window Management live as toggles in Settings
-                HStack(spacing: 2) {
-                    topTabPill("System", icon: "laptopcomputer", section: .overview)
+                // Primary 3-section switcher (`Monitor`, `System`, `Switcher`)
+                HStack(spacing: 4) {
                     topTabPill("Monitor", icon: "chart.xyaxis.line", section: .systemMonitor)
+                    topTabPill("System", icon: "laptopcomputer", section: .overview)
+                    topTabPill("Switcher", icon: "rectangle.on.rectangle", section: .altTab)
                 }
                 .padding(4)
                 .background(OrbitColors.cardSurface(scheme), in: Capsule())
-                .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
+                .overlay { Capsule().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1) }
             }
 
             Spacer(minLength: 8)
@@ -155,13 +156,13 @@ struct OrbitRootView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 8.5)
-            .frame(minWidth: 210, idealWidth: 268, maxWidth: 300)
+            .padding(.vertical, 8)
+            .frame(minWidth: 180, idealWidth: 256, maxWidth: 296)
             .background(OrbitColors.cardSurface(scheme), in: Capsule())
             .overlay {
-                Capsule().stroke(
-                    searchFocused ? OrbitColors.primaryIndigo(scheme).opacity(0.6) : OrbitColors.hairline(scheme),
-                    lineWidth: searchFocused ? 1.25 : 1
+                Capsule().strokeBorder(
+                    searchFocused ? OrbitColors.primaryIndigo(scheme) : OrbitColors.hairline(scheme),
+                    lineWidth: 1
                 )
             }
             .popover(isPresented: $showSearchPopover, arrowEdge: .bottom) {
@@ -193,11 +194,11 @@ struct OrbitRootView: View {
                     cycleAppearance()
                 } label: {
                     Image(systemName: appearanceIcon)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        .frame(width: 38, height: 38)
+                        .frame(width: 32, height: 32)
                         .background(OrbitColors.cardSurface(scheme), in: Circle())
-                        .overlay { Circle().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
+                        .overlay { Circle().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1) }
                 }
                 .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
                 .help("Appearance: \(appearanceMode.rawValue) (click to cycle)")
@@ -209,16 +210,16 @@ struct OrbitRootView: View {
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "bell")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                            .frame(width: 38, height: 38)
-                            .background(OrbitColors.cardSurface(scheme), in: Circle())
-                            .overlay { Circle().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
-                        if activeAlertCount > 0 {
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(showAlertsPopover ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                            .frame(width: 32, height: 32)
+                            .background(showAlertsPopover ? OrbitColors.inkPill(scheme) : OrbitColors.cardSurface(scheme), in: Circle())
+                            .overlay { Circle().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1) }
+                        if activeAlertCount > 0 && !showAlertsPopover {
                             Circle()
                                 .fill(OrbitColors.warning(scheme))
                                 .frame(width: 8, height: 8)
-                                .offset(x: -5, y: 5)
+                                .offset(x: -4, y: 4)
                         }
                     }
                 }
@@ -244,7 +245,7 @@ struct OrbitRootView: View {
 
     private func topTabPill(_ label: String, icon: String, section: NavigationSection) -> some View {
         let active = model.selectedSection == section
-        return Button {
+        return TopNavPillButton(label: label, icon: icon, active: active, namespace: navNamespace) {
             if reduceMotion {
                 model.selectedSection = section
             } else {
@@ -252,28 +253,7 @@ struct OrbitRootView: View {
                     model.selectedSection = section
                 }
             }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
-                    .symbolVariant(active ? .fill : .none)
-                Text(label)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(active ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background {
-                if active {
-                    Capsule()
-                        .fill(OrbitColors.inkPill(scheme))
-                        .matchedGeometryEffect(id: "topPrimaryNavPill", in: navNamespace)
-                }
-            }
-            .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: - Slim Left Vertical Icon Rail
@@ -307,10 +287,10 @@ struct OrbitRootView: View {
             } label: {
                 Image(systemName: "info")
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                    .frame(width: 40, height: 40)
-                    .background(OrbitColors.cardSurface(scheme), in: Circle())
-                    .overlay { Circle().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
+                    .foregroundStyle(showInfoPopover ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
+                    .frame(width: 32, height: 32)
+                    .background(showInfoPopover ? OrbitColors.inkPill(scheme) : OrbitColors.cardSurface(scheme), in: Circle())
+                    .overlay { Circle().strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1) }
             }
             .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
             .help("System info & Orbit version")
@@ -335,26 +315,9 @@ struct OrbitRootView: View {
 
     private func railIconButton(section: NavigationSection, icon: String, help: String) -> some View {
         let active = model.selectedSection == section
-        return Button {
+        return RailIconButtonView(icon: icon, help: help, active: active, namespace: navNamespace) {
             model.selectedSection = section
-        } label: {
-            Image(systemName: icon)
-                .font(.system(size: 14.5, weight: active ? .semibold : .medium))
-                .symbolVariant(active ? .fill : .none)
-                .foregroundStyle(active ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
-                .frame(width: 38, height: 38)
-                .background {
-                    if active {
-                        Circle()
-                            .fill(OrbitColors.inkPill(scheme))
-                            .matchedGeometryEffect(id: "railActiveIcon", in: navNamespace)
-                    }
-                }
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
     }
 
     // MARK: - Detail Router
@@ -521,11 +484,89 @@ private struct GlobalSearchPopoverView: View {
 
     private func sectionLabel(_ title: String) -> some View {
         Text(title.uppercased())
-            .font(.system(size: 9.5, weight: .semibold))
+            .font(.system(size: 10, weight: .semibold))
             .tracking(0.8)
-            .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+            .foregroundStyle(OrbitColors.secondaryInk(scheme))
             .padding(.horizontal, 8)
-            .padding(.top, 2)
+            .padding(.top, 4)
+    }
+}
+
+private struct TopNavPillButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isHovering = false
+    let label: String
+    let icon: String
+    let active: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .symbolVariant(active ? .fill : .none)
+                Text(label)
+                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(
+                active
+                    ? OrbitColors.onInkPill(scheme)
+                    : (isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background {
+                if active {
+                    Capsule()
+                        .fill(OrbitColors.inkPill(scheme))
+                        .matchedGeometryEffect(id: "topPrimaryNavPill", in: namespace)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+    }
+}
+
+private struct RailIconButtonView: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isHovering = false
+    let icon: String
+    let help: String
+    let active: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: active ? .semibold : .medium))
+                .symbolVariant(active ? .fill : .none)
+                .foregroundStyle(
+                    active
+                        ? OrbitColors.onInkPill(scheme)
+                        : (isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
+                )
+                .frame(width: 36, height: 36)
+                .background {
+                    if active {
+                        Circle()
+                            .fill(OrbitColors.inkPill(scheme))
+                            .matchedGeometryEffect(id: "railActiveIcon", in: namespace)
+                    } else if isHovering {
+                        Circle().fill(OrbitColors.subtleWell(scheme))
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
@@ -572,16 +613,16 @@ private struct SystemAlertsPopover: View {
                     .buttonStyle(OrbitPrimaryButtonStyle())
             }
         }
-        .padding(14)
-        .frame(width: 270)
+        .padding(16)
+        .frame(width: 280)
     }
 
     private func statusRow(_ label: String, value: String, color: Color) -> some View {
         HStack {
-            Circle().fill(color).frame(width: 6.5, height: 6.5)
-            Text(label).font(.system(size: 12))
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(label).font(.system(size: 12)).foregroundStyle(OrbitColors.primaryInk(scheme))
             Spacer()
-            Text(value).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 11.5, weight: .medium, design: .monospaced)).monospacedDigit().foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
     }
 }
@@ -594,15 +635,18 @@ private struct SystemInfoPopover: View {
     let onReleaseNotes: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
                 OrbitMark(size: 28, style: .appBadge)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("Orbit v\(hostInfo.appVersion)")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .monospacedDigit()
                     Text("Build \(hostInfo.buildNumber) · \(tier.rawValue.capitalized)")
                         .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        .monospacedDigit()
                 }
             }
 
@@ -623,15 +667,15 @@ private struct SystemInfoPopover: View {
                     .buttonStyle(OrbitPrimaryButtonStyle())
             }
         }
-        .padding(14)
-        .frame(width: 268)
+        .padding(16)
+        .frame(width: 280)
     }
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            Text(label).font(.system(size: 11.5)).foregroundStyle(OrbitColors.secondaryInk(scheme))
             Spacer()
-            Text(value).font(.system(size: 11.5, weight: .medium)).monospacedDigit()
+            Text(value).font(.system(size: 11.5, weight: .medium, design: .monospaced)).foregroundStyle(OrbitColors.primaryInk(scheme)).monospacedDigit()
         }
     }
 }
