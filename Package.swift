@@ -28,7 +28,8 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("ApplicationServices"),
-                .linkedFramework("UserNotifications")
+                .linkedFramework("UserNotifications"),
+                .linkedFramework("ServiceManagement")
             ]
         ),
         .testTarget(

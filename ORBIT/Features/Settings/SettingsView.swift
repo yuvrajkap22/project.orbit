@@ -141,6 +141,7 @@ private struct SettingsDetail: View {
     @AppStorage(OrbitPreferenceKey.showInDock) private var showInDock = true
     @State private var confirmClearHistory = false
     @State private var selectedExcludedBundle: String?
+    @StateObject private var launchAtLogin = LaunchAtLoginService()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -194,11 +195,20 @@ private struct SettingsDetail: View {
                 OrbitRowDivider()
                 OrbitSettingsRow(
                     title: "Launch at login",
-                    subtitle: "Automatic start is enabled after installing the signed release build.",
+                    subtitle: launchAtLogin.statusMessage ?? "Start Orbit automatically when you sign in to macOS.",
                     symbol: "power",
-                    symbolTint: OrbitColors.secondaryInk(scheme)
+                    symbolTint: OrbitColors.primaryIndigo(scheme)
                 ) {
-                    OrbitPill(title: "Signed release", tint: OrbitColors.secondaryInk(scheme))
+                    Toggle(
+                        "Launch at login",
+                        isOn: Binding(
+                            get: { launchAtLogin.isEnabled },
+                            set: { launchAtLogin.setEnabled($0) }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .tint(OrbitColors.primaryIndigo(scheme))
                 }
             }
 

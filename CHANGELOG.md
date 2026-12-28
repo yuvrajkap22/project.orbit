@@ -2,6 +2,9 @@
 
 All notable releases for **Orbit** (native Apple Silicon macOS utility).
 
+## v1.1.6 — 2026-12-29
+- Added real **Launch at Login** toggle (`SMAppService.mainApp`) inside **Settings → General**, with automatic status sync and guidance if macOS requires approval in Login Items.
+
 ## v1.1.5 — 2026-12-29
 - Unified **Orbit** display naming and **`Orbit Bento`** styling across app shell, menu bar popover, `⌥ Tab` switcher overlay, onboarding, and controls.
 - Added **About This Mac** (`Chipset`, `RAM`, `Software version`, `Storage`, `Battery health`) inside **Settings → About**.
