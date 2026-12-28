@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SwiftUI
 import AppKit
 import OrbitCore
@@ -65,6 +66,7 @@ final class OrbitAppModel: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var loopTask: Task<Void, Never>?
     private var diskScanTask: Task<Void, Never>?
+    private var cancellables: Set<AnyCancellable> = []
     private var wakeObserver: WorkspaceNotificationToken?
     private var activeObserver: WorkspaceNotificationToken?
     private var samplingInterval: TimeInterval
@@ -118,6 +120,9 @@ final class OrbitAppModel: ObservableObject {
         }
 
         self.permissions = PermissionCheckService.currentSnapshot()
+        self.batteryAlerts.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
         configureSwitcherServices()
         configureUpdateService()
         _ = self.clipboard

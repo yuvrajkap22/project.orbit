@@ -151,12 +151,20 @@ struct AltTabView: View {
                             title: "Activation hotkey",
                             subtitle: "Hold to cycle, release to switch immediately."
                         ) {
-                            altTabPillMenu(config.hotkeyPreset.displayName) {
-                                ForEach(SwitcherHotkeyPreset.allCases) { preset in
-                                    Button(preset.displayName) {
-                                        var updated = config
-                                        updated.hotkeyPreset = preset
-                                        model.updateSwitcherConfig(updated)
+                            HStack(spacing: 8) {
+                                HotkeyRecorderButton(selectedPreset: config.hotkeyPreset) { preset in
+                                    var updated = config
+                                    updated.hotkeyPreset = preset
+                                    model.updateSwitcherConfig(updated)
+                                }
+
+                                altTabPillMenu(config.hotkeyPreset.displayName) {
+                                    ForEach(SwitcherHotkeyPreset.allCases) { preset in
+                                        Button(preset.displayName) {
+                                            var updated = config
+                                            updated.hotkeyPreset = preset
+                                            model.updateSwitcherConfig(updated)
+                                        }
                                     }
                                 }
                             }
@@ -513,6 +521,89 @@ private struct AltTabLayoutPreviewCard: View {
             .fill(selected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.surfaceMuted(scheme))
             .frame(width: width, height: height)
             .scaleEffect(selected && !reduceMotion ? 1.07 : 1.0)
+    }
+}
+
+private struct HotkeyRecorderButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isRecording = false
+    @State private var feedback: String?
+    @State private var monitor: Any?
+
+    let selectedPreset: SwitcherHotkeyPreset
+    let onSelect: (SwitcherHotkeyPreset) -> Void
+
+    var body: some View {
+        Button {
+            if isRecording {
+                stopRecording()
+            } else {
+                startRecording()
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(isRecording ? OrbitColors.danger(scheme) : OrbitColors.primaryIndigo(scheme))
+                    .frame(width: 6.5, height: 6.5)
+                Text(isRecording ? (feedback ?? "Press chord…") : "Record")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(isRecording ? OrbitColors.primaryInk(scheme) : OrbitColors.primaryIndigo(scheme))
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
+            .background(
+                isRecording
+                    ? OrbitColors.primaryIndigo(scheme).opacity(0.16)
+                    : OrbitColors.primaryIndigo(scheme).opacity(0.10),
+                in: Capsule()
+            )
+            .overlay {
+                Capsule().stroke(
+                    isRecording ? OrbitColors.primaryIndigo(scheme) : .clear,
+                    lineWidth: 1.25
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .help("Press a supported chord (e.g. ⌥ Tab, ⌥ Space, ⌃ Tab, ⌃ Space, ⇧ ⌘ Space). Esc cancels.")
+        .onDisappear { stopRecording() }
+    }
+
+    private func startRecording() {
+        stopRecording()
+        feedback = nil
+        isRecording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { // Escape cancels recording
+                stopRecording()
+                return nil
+            }
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            let matched: SwitcherHotkeyPreset? = switch (event.keyCode, mods) {
+            case (48, .option): .optionTab
+            case (49, .option): .optionSpace
+            case (48, .control): .controlTab
+            case (49, .control): .controlSpace
+            case (49, [.command, .shift]): .commandShiftSpace
+            default: nil
+            }
+            if let matched {
+                onSelect(matched)
+                stopRecording()
+            } else {
+                feedback = "Use ⌥/⌃ + Tab or Space"
+            }
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        isRecording = false
+        feedback = nil
     }
 }
 

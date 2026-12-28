@@ -302,29 +302,55 @@ struct OnboardingView: View {
             .background(Color.primary.opacity(scheme == .dark ? 0.09 : 0.06), in: Capsule())
             .animation(reduceMotion ? nil : slideCurve, value: menuBarPreviewStage)
 
-            Picker("Menu bar mode", selection: $menuBarPreviewStage) {
-                Text("Hidden").tag(0)
-                Text("CPU").tag(1)
-                Text("CPU + MEM").tag(2)
-                Text("CPU + MEM + GPU").tag(3)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 340)
-            .onChange(of: menuBarPreviewStage) { _, stage in
-                var config = model.menuBarConfig
-                if stage == 0 {
-                    config.showInlineStats = false
-                } else {
-                    config.showInlineStats = true
-                    config.format = .compact
-                    config.setEnabled(true, for: .cpu)
-                    config.setEnabled(stage >= 2, for: .memory)
-                    config.setEnabled(stage >= 3, for: .gpu)
+            // Sleek Orbit Bento toggle pills replacing default macOS segmented control
+            HStack(spacing: 8) {
+                onboardingMenuBarPill("Icon only", active: !model.menuBarConfig.showInlineStats) {
+                    var cfg = model.menuBarConfig
+                    cfg.showInlineStats = false
+                    menuBarPreviewStage = 0
+                    model.updateMenuBarConfig(cfg)
                 }
-                model.updateMenuBarConfig(config)
+                onboardingMenuBarPill("CPU", active: model.menuBarConfig.showInlineStats && model.menuBarConfig.enabledWidgets.contains(.cpu)) {
+                    toggleOnboardingWidget(.cpu)
+                }
+                onboardingMenuBarPill("RAM", active: model.menuBarConfig.showInlineStats && model.menuBarConfig.enabledWidgets.contains(.memory)) {
+                    toggleOnboardingWidget(.memory)
+                }
+                onboardingMenuBarPill("GPU", active: model.menuBarConfig.showInlineStats && model.menuBarConfig.enabledWidgets.contains(.gpu)) {
+                    toggleOnboardingWidget(.gpu)
+                }
+                onboardingMenuBarPill("Battery", active: model.menuBarConfig.showInlineStats && model.menuBarConfig.enabledWidgets.contains(.battery)) {
+                    toggleOnboardingWidget(.battery)
+                }
             }
+            .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.85), value: model.menuBarConfig)
         }
+    }
+
+    private func toggleOnboardingWidget(_ widget: MenuBarWidgetKind) {
+        var cfg = model.menuBarConfig
+        cfg.showInlineStats = true
+        cfg.format = .compact
+        let currentlyOn = cfg.enabledWidgets.contains(widget)
+        cfg.setEnabled(!currentlyOn, for: widget)
+        if cfg.enabledWidgets.isEmpty { cfg.showInlineStats = false }
+        menuBarPreviewStage = cfg.showInlineStats ? min(3, cfg.enabledWidgets.count) : 0
+        model.updateMenuBarConfig(cfg)
+    }
+
+    private func onboardingMenuBarPill(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? .white : OrbitColors.primaryInk(scheme))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .background(
+                    active ? OrbitColors.primaryIndigo(scheme) : Color.primary.opacity(scheme == .dark ? 0.10 : 0.06),
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private var networkBatteryDiskSlide: some View {
@@ -332,7 +358,7 @@ struct OnboardingView: View {
             VStack(spacing: 6) {
                 Text("Network, power & storage.")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
-                Text("Now live in Milestone 4 — no cloud accounts, no Full Disk Access demanded upfront.")
+                Text("Built-in local insights — no cloud accounts, no Full Disk Access demanded upfront.")
                     .font(.system(size: 14.5))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

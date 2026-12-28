@@ -67,8 +67,9 @@ final class BatteryAlertService: ObservableObject {
 
     private func persistAndRequestIfNeeded(key: String, value: Bool) {
         UserDefaults.standard.set(value, forKey: key)
-        if value {
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        guard value else { return }
+        Task.detached(priority: .utility) {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         }
     }
 

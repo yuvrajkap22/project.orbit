@@ -231,17 +231,6 @@ private struct SettingsDetail: View {
                     .toggleStyle(.switch)
                 }
             }
-
-            OrbitGroupedSection("Defaults") {
-                OrbitSettingsRow(
-                    title: "Architecture",
-                    subtitle: "Native Apple Silicon (arm64) with zero third-party dependencies."
-                ) {
-                    Text(model.hostInfo.architecture)
-                        .font(OrbitTypography.monoValue)
-                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                }
-            }
         }
     }
 
@@ -549,26 +538,15 @@ private struct SettingsDetail: View {
                 if model.windowMgmtConfig.enabled {
                     OrbitRowDivider()
                     OrbitSettingsRow(title: "Window gap") {
-                        Picker(
-                            "Window gap",
-                            selection: Binding(
-                                get: { model.windowMgmtConfig.windowGapPoints },
-                                set: { gap in
+                        OrbitPillMenu("\(Int(model.windowMgmtConfig.windowGapPoints)) pt") {
+                            ForEach([0.0, 4.0, 8.0, 12.0, 16.0], id: \.self) { gap in
+                                Button("\(Int(gap)) pt") {
                                     var updated = model.windowMgmtConfig
                                     updated.windowGapPoints = gap
                                     model.updateWindowManagementConfig(updated)
                                 }
-                            )
-                        ) {
-                            Text("0 pt").tag(0.0)
-                            Text("4 pt").tag(4.0)
-                            Text("8 pt").tag(8.0)
-                            Text("12 pt").tag(12.0)
-                            Text("16 pt").tag(16.0)
+                            }
                         }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .frame(width: 112)
                     }
                     OrbitRowDivider()
                     VStack(alignment: .leading, spacing: 10) {

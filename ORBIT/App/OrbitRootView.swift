@@ -74,6 +74,7 @@ struct OrbitRootView: View {
         }
         .tint(OrbitColors.primaryIndigo(scheme))
         .preferredColorScheme(appearanceMode.preferredColorScheme)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: appearanceMode)
         .orbitMotionScope()
         .onChange(of: globalQuery) { _, value in
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -374,11 +375,15 @@ struct OrbitRootView: View {
     }
 
     private func cycleAppearance() {
-        switch appearanceMode {
-        case .system: appearance = OrbitAppearanceMode.light.rawValue
-        case .light: appearance = OrbitAppearanceMode.dark.rawValue
-        case .dark: appearance = OrbitAppearanceMode.system.rawValue
+        let apply = {
+            switch appearanceMode {
+            case .system: appearance = OrbitAppearanceMode.light.rawValue
+            case .light: appearance = OrbitAppearanceMode.dark.rawValue
+            case .dark: appearance = OrbitAppearanceMode.system.rawValue
+            }
         }
+        if reduceMotion { apply() }
+        else { withAnimation(.easeInOut(duration: 0.24), apply) }
     }
 
     private func dismissSearch() {
