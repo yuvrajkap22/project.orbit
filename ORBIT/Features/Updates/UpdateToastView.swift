@@ -27,11 +27,11 @@ struct UpdateToastView: View {
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(notice.titleText)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(OrbitTypography.body.weight(.semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                             .lineLimit(1)
                         Text(notice.headline)
-                            .font(.system(size: 12))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .lineLimit(2)
                     }
@@ -49,9 +49,9 @@ struct UpdateToastView: View {
                     Button(action: onReleaseNotes) {
                         HStack(spacing: OrbitTheme.Icon.labelGap) {
                             Image(systemName: "list.clipboard")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(.system(size: OrbitIconScale.regular, weight: .medium))
                             Text("Release Notes")
-                                .font(.system(size: 12.5, weight: .medium))
+                                .font(OrbitTypography.body.weight(.medium))
                         }
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,15 +63,15 @@ struct UpdateToastView: View {
                         .fill(OrbitColors.hairline(scheme))
                         .frame(width: 1, height: 20)
 
-                    if case .updateAvailable(let downloadURL) = notice.kind, let url = downloadURL, let onPrimaryAction {
+                    if case .updateAvailable(let downloadURL, _) = notice.kind, let url = downloadURL, let onPrimaryAction {
                         Button {
                             onPrimaryAction(url)
                         } label: {
                             HStack(spacing: OrbitTheme.Icon.labelGap) {
                                 Image(systemName: "arrow.down.circle.fill")
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                 Text("Update")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(OrbitTypography.body.weight(.semibold))
                             }
                             .foregroundStyle(OrbitColors.controlAccent)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -82,9 +82,9 @@ struct UpdateToastView: View {
                         Button(action: onDismiss) {
                             HStack(spacing: OrbitTheme.Icon.labelGap) {
                                 Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                 Text("Dismiss")
-                                    .font(.system(size: 12.5, weight: .medium))
+                                    .font(OrbitTypography.body.weight(.medium))
                             }
                             .foregroundStyle(OrbitColors.danger(scheme))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)

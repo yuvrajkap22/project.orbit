@@ -36,6 +36,7 @@ final class SwitcherOverlayController: ObservableObject {
     @Published private(set) var screenRecordingGranted = false
     @Published private(set) var config: WindowSwitcherConfiguration = .default
     @Published private(set) var focusSearchToken = 0
+    @Published private(set) var keyboardSelectionToken = 0
 
     var itemCount: Int {
         activeMode == .applications ? filteredApps.count : filteredWindows.count
@@ -275,6 +276,13 @@ final class SwitcherOverlayController: ObservableObject {
 
     func step(delta: Int) {
         selectedIndex = SwitcherLogic.stepIndex(current: selectedIndex, delta: delta, count: itemCount)
+        keyboardSelectionToken &+= 1
+    }
+
+    /// Moves selection to the card under the mouse cursor without scrolling the strip away from the pointer.
+    func selectIndexFromHover(_ index: Int) {
+        guard isVisible, index >= 0, index < itemCount, selectedIndex != index else { return }
+        selectedIndex = index
     }
 
     func selectAndCommit(index: Int) {
@@ -307,6 +315,11 @@ final class SwitcherOverlayController: ObservableObject {
         let idx = min(max(selectedIndex, 0), itemCount - 1)
         if activeMode == .applications {
             let target = filteredApps[idx]
+            if target.id == getpid() {
+                dismiss()
+                NSApp.terminate(nil)
+                return
+            }
             _ = appService.quit(target)
             allApps.removeAll { $0.id == target.id }
             applyFilter()
@@ -578,9 +591,16 @@ final class SwitcherOverlayController: ObservableObject {
                 self.step(delta: 1)
                 return nil
             default:
-                if mods == .option, (event.keyCode == 1 || event.charactersIgnoringModifiers?.lowercased() == "s") {
-                    self.beginSearch()
-                    return nil
+                if mods == .option {
+                    // Use hardware keyCodes because Option modifies `charactersIgnoringModifiers` (e.g. ⌥Q -> "œ").
+                    if event.keyCode == 1 { // ⌥S
+                        self.beginSearch()
+                        return nil
+                    }
+                    if event.keyCode == 12 { // ⌥Q
+                        self.closeOrQuitSelected()
+                        return nil
+                    }
                 }
                 if mods == .command, let chars = event.charactersIgnoringModifiers?.lowercased() {
                     if chars == "m" {

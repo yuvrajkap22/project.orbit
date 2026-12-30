@@ -61,6 +61,7 @@ struct SwitcherOverlayView: View {
                 HStack(spacing: 14) {
                     HStack(spacing: 14) {
                         hintItem("⌥Tab", "Cycle")
+                        hintItem("⌥Q", controller.activeMode == .applications ? "Quit" : "Close")
                         Button {
                             controller.beginSearch()
                         } label: {
@@ -77,7 +78,7 @@ struct SwitcherOverlayView: View {
                         controller.switchMode(to: controller.activeMode == .applications ? .windows : .applications)
                     } label: {
                         Text(controller.activeMode == .applications ? "Apps" : "Windows")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(OrbitTypography.caption.weight(.semibold))
                             .foregroundStyle(OrbitColors.onInkPill(scheme))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3.5)
@@ -172,7 +173,8 @@ struct SwitcherOverlayView: View {
                 .padding(.horizontal, 2)
             }
             .frame(width: stripViewportWidth)
-            .onChange(of: controller.selectedIndex) { _, idx in
+            .onChange(of: controller.keyboardSelectionToken) { _, _ in
+                let idx = controller.selectedIndex
                 if reduceMotion { proxy.scrollTo(idx, anchor: .center) }
                 else { withAnimation(microAnimation) { proxy.scrollTo(idx, anchor: .center) } }
             }
@@ -196,7 +198,8 @@ struct SwitcherOverlayView: View {
                 .padding(2)
             }
             .frame(width: gridViewportWidth, height: min(392, CGFloat(rows) * 186 + CGFloat(max(0, rows - 1)) * 10 + 4))
-            .onChange(of: controller.selectedIndex) { _, idx in
+            .onChange(of: controller.keyboardSelectionToken) { _, _ in
+                let idx = controller.selectedIndex
                 if reduceMotion { proxy.scrollTo(idx, anchor: .center) }
                 else { withAnimation(microAnimation) { proxy.scrollTo(idx, anchor: .center) } }
             }
@@ -216,7 +219,8 @@ struct SwitcherOverlayView: View {
                 .padding(2)
             }
             .frame(width: rowW + 4, height: min(420, CGFloat(max(1, controller.itemCount)) * 66 + 4))
-            .onChange(of: controller.selectedIndex) { _, idx in
+            .onChange(of: controller.keyboardSelectionToken) { _, _ in
+                let idx = controller.selectedIndex
                 if reduceMotion { proxy.scrollTo(idx, anchor: .center) }
                 else { withAnimation(microAnimation) { proxy.scrollTo(idx, anchor: .center) } }
             }
@@ -244,7 +248,8 @@ struct SwitcherOverlayView: View {
                 cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected,
                 width: width,
-                previewHeight: previewHeight
+                previewHeight: previewHeight,
+                onHoverSelect: { controller.selectIndexFromHover(index) }
             ) {
                 controller.selectAndCommit(index: index)
             }
@@ -261,7 +266,8 @@ struct SwitcherOverlayView: View {
                 cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
                 isSelected: isSelected,
                 width: width,
-                previewHeight: previewHeight
+                previewHeight: previewHeight,
+                onHoverSelect: { controller.selectIndexFromHover(index) }
             ) {
                 controller.selectAndCommit(index: index)
             }
@@ -285,7 +291,8 @@ struct SwitcherOverlayView: View {
                 shortcut: shortcut,
                 memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
                 cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
-                isSelected: isSelected
+                isSelected: isSelected,
+                onHoverSelect: { controller.selectIndexFromHover(index) }
             ) {
                 controller.selectAndCommit(index: index)
             }
@@ -300,7 +307,8 @@ struct SwitcherOverlayView: View {
                 shortcut: shortcut,
                 memoryText: stats.map { OrbitFormat.memoryBytes($0.memoryBytes) },
                 cpuText: stats.map { String(format: "%.1f%%", $0.cpuPercent) },
-                isSelected: isSelected
+                isSelected: isSelected,
+                onHoverSelect: { controller.selectIndexFromHover(index) }
             ) {
                 controller.selectAndCommit(index: index)
             }
@@ -312,7 +320,7 @@ struct SwitcherOverlayView: View {
     private var floatingSearchBar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: OrbitIconScale.regular, weight: .medium))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
             TextField(
                 controller.activeMode == .applications ? "Search running apps…" : "Search open windows…",
@@ -322,7 +330,7 @@ struct SwitcherOverlayView: View {
                 )
             )
             .textFieldStyle(.plain)
-            .font(.system(size: 13))
+            .font(OrbitTypography.body)
             .focused($searchFocused)
 
             if !controller.query.isEmpty {
@@ -350,7 +358,7 @@ struct SwitcherOverlayView: View {
             Text(controller.query.isEmpty
                  ? "No open \(controller.activeMode.rawValue.lowercased())"
                  : "No matches for “\(controller.query)”")
-                .font(.system(size: 13, weight: .medium))
+                .font(OrbitTypography.body.weight(.medium))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .frame(width: 420, height: 84)
@@ -359,10 +367,10 @@ struct SwitcherOverlayView: View {
     private func hintItem(_ key: String, _ label: String) -> some View {
         HStack(spacing: 4) {
             Text(key)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(OrbitTypography.mono.weight(.semibold))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
             Text(label)
-                .font(.system(size: 11, design: .monospaced))
+                .font(OrbitTypography.mono)
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
     }
@@ -382,6 +390,7 @@ private struct BentoSwitcherTile: View {
     let isSelected: Bool
     let width: CGFloat
     let previewHeight: CGFloat
+    let onHoverSelect: () -> Void
     let action: () -> Void
 
     var body: some View {
@@ -406,7 +415,7 @@ private struct BentoSwitcherTile: View {
                             .frame(width: 48, height: 48)
                     } else {
                         Image(systemName: "macwindow")
-                            .font(.system(size: 28, weight: .light))
+                            .font(.system(size: OrbitIconScale.hero, weight: .light))
                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     }
 
@@ -416,7 +425,7 @@ private struct BentoSwitcherTile: View {
                             HStack {
                                 Spacer()
                                 Text(shortcut)
-                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .font(OrbitTypography.mono.weight(.semibold))
                                     .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
@@ -446,7 +455,7 @@ private struct BentoSwitcherTile: View {
                                 Spacer(minLength: 4)
                                 if let memoryText {
                                     Text(memoryText)
-                                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                        .font(OrbitTypography.mono)
                                         .monospacedDigit()
                                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                         .padding(.horizontal, 6)
@@ -467,20 +476,20 @@ private struct BentoSwitcherTile: View {
                 // Title & subtitle (+ optional live CPU%)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.body.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .lineLimit(1)
                         .truncationMode(.tail)
                     HStack(spacing: 6) {
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                             .lineLimit(1)
                             .truncationMode(.tail)
                         Spacer(minLength: 4)
                         if let cpuText {
                             Text(cpuText)
-                                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                                .font(OrbitTypography.mono)
                                 .monospacedDigit()
                                 .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                                 .lineLimit(1)
@@ -507,7 +516,12 @@ private struct BentoSwitcherTile: View {
             .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .onHover { hovering in
+            isHovering = hovering
+            if hovering {
+                onHoverSelect()
+            }
+        }
         .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -525,6 +539,7 @@ private struct BentoSwitcherListRow: View {
     let memoryText: String?
     let cpuText: String?
     let isSelected: Bool
+    let onHoverSelect: () -> Void
     let action: () -> Void
 
     var body: some View {
@@ -535,7 +550,7 @@ private struct BentoSwitcherListRow: View {
                         Image(nsImage: icon).resizable().scaledToFit()
                     } else {
                         Image(systemName: "macwindow")
-                            .font(.system(size: 18, weight: .light))
+                            .font(.system(size: OrbitIconScale.large, weight: .light))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                 }
@@ -543,11 +558,11 @@ private struct BentoSwitcherListRow: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.body.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .lineLimit(1)
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
                 }
@@ -569,21 +584,21 @@ private struct BentoSwitcherListRow: View {
 
                 if let memoryText {
                     Text(memoryText)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .monospacedDigit()
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 }
 
                 if let cpuText {
                     Text(cpuText)
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .monospacedDigit()
                         .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                 }
 
                 if let shortcut {
                     Text(shortcut)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(OrbitTypography.mono.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(isSelected ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
                         .padding(.horizontal, 8)
@@ -612,7 +627,12 @@ private struct BentoSwitcherListRow: View {
             .contentShape(RoundedRectangle(cornerRadius: OrbitTheme.Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
+        .onHover { hovering in
+            isHovering = hovering
+            if hovering {
+                onHoverSelect()
+            }
+        }
         .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

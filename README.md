@@ -18,9 +18,9 @@
 - **Know what’s slowing or draining your Mac:** Real-time CPU (aggregate & per-core), Apple Silicon die temperatures (`IOHID`), RAM (Activity Monitor formula + pressure & swap), Metal/IOAccelerator GPU, and kernel-backed **Energy Impact** (`rusage_info_v4` CPU + wakeups + disk I/O).
 - **Stay light in the menu bar:** Independent, toggleable `NSStatusItem` indicators with a crisp 3-tab popover (`CPU`, `RAM`, `Battery`) and Top 10 processes with inline `Quit` / `Force`.
 - **Switch faster:** Hold `⌥ + Tab` (or optional `⌘ + Tab` replacement) to cycle apps or individual windows with live previews, release to switch immediately.
-- **Organize windows without bloat:** Enable/disable Window Management right inside **Settings**, snap windows into halves/thirds/corners/center, and apply preset or custom layouts.
-- **Keep your clipboard searchable & private:** Local-only text, rich text, URL, and image history (`≤512 KB`) with search, pinning, favorites, retention caps, and automatic password-manager / concealed-type exclusions.
-- **Analyze storage & power safely:** Cancellable, symlink-safe Disk Analyzer with recoverable Move to Trash cleanup, plus battery health, cycles, wattage, temperature, adapter telemetry, and `IOPMAssertion` Keep Awake.
+- **Organize windows without bloat:** Toggle Window Snapping inside **Settings → Window Snapping** (or the menu bar popover **Window Snap** drawer), use global Carbon shortcuts (`⌃ ⌥ ←/→/↑/↓/↩` defaults), and apply screen-aware preset or custom layouts.
+- **Keep your clipboard searchable & encrypted:** Local-only AES-256-GCM encrypted history (Keychain key) for text, rich text, URLs, and images (`≤5 MB` separate encrypted files, `200 MB` cap keeping pinned items), with a `1.5 s` excluded-app grace window, concealed-type checks, and quit flush.
+- **Analyze storage & power safely:** Cancellable, symlink-safe recursive Disk Analyzer (includes dotfiles, counts package sizes without listing package internals as large files) with recoverable Move to Trash cleanup, plus battery health, cycles, wattage, temperature, and `IOPMAssertion` Keep Awake.
 
 ---
 
@@ -49,11 +49,16 @@
 2. Open `ORBIT.dmg` and drag **ORBIT.app** into **Applications**.
 3. Launch **Orbit**. (On first run, a standalone onboarding walkthrough introduces features and optional permissions.)
 
-> **Note on first launch:** Orbit is currently signed with a local `Apple Development` certificate (not yet Apple-notarized). On first open, either:
-> - Click **Done**, open **System Settings → Privacy & Security**, and click **Open Anyway**, **or**
-> - Run `xattr -cr /Applications/ORBIT.app` once in Terminal.
+> **First launch (not Apple-notarized):** Orbit is signed with a consistent self-signed certificate (`Orbit Code Signing`), so macOS Gatekeeper will warn on first launch:
+> 1. Try to open **Orbit** from **Applications**.
+> 2. When macOS blocks it, click **Done** *(do not click Move to Trash)*.
+> 3. Open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway**, authenticate, and click **Open**.
 >
-> For notarized distribution once ready, see [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md).
+> **Verify download integrity (optional):** Each release includes an `ORBIT.dmg.sha256` file. Comparing checksums checks for corrupted or mismatched downloads *(it does not independently prove safety, since both files come from GitHub)*:
+> ```zsh
+> shasum -a 256 ~/Downloads/ORBIT.dmg
+> ```
+> See [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md) for release signing details.
 
 ### Option 2 — Build from source
 ```zsh
@@ -73,10 +78,10 @@ This builds `.build/ORBIT.app` (`arm64`), verifies tests, and outputs a signed `
 |---|---|
 | Hardware | Apple Silicon (`M1`, `M2`, `M3`, `M4`+) |
 | macOS | macOS 14.0+ |
-| Active CPU (M2, 2s polling) | `0.6%` |
-| Resident Memory (`RSS`) | `127.9 MB` |
-| App / DMG Size | `10 MB` / `3.6 MB` |
-| Automated Tests | `47 / 47` passing |
+| 1-hr Idle Avg CPU (M2, 2s polling) | `0.87%` |
+| 1-hr Max Resident Memory (`RSS`) | `107.55 MB` |
+| App / DMG Size | `10 MB` / `4.1 MB` |
+| Automated Tests | `83 / 83` passing |
 
 ---
 

@@ -32,6 +32,32 @@ enum OrbitColors {
             : Color(red: 0.824, green: 0.973, blue: 0.396) // #D2F865
     }
 
+    // MARK: - Consistent Data Series Colors (Light-mode darkened for white backgrounds)
+
+    /// CPU telemetry: luminous lavender in Dark, deeper readable lavender on white in Light.
+    static func cpu(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.604, green: 0.651, blue: 0.980) // #9AA6FA
+            : Color(red: 0.369, green: 0.392, blue: 0.847) // #5E64D8
+    }
+
+    /// RAM telemetry: luminous lime in Dark, deeper readable olive-lime on white in Light.
+    static func ram(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.824, green: 0.973, blue: 0.396) // #D2F865
+            : Color(red: 0.361, green: 0.490, blue: 0.039) // #5C7D0A
+    }
+
+    /// Network download: mint across every screen.
+    static func download(_ scheme: ColorScheme) -> Color {
+        accent(scheme)
+    }
+
+    /// Network upload: blue across every screen.
+    static func upload(_ scheme: ColorScheme) -> Color {
+        signal(scheme)
+    }
+
     static var onLimeInk: Color {
         Color(red: 0.067, green: 0.075, blue: 0.102) // #11131A
     }

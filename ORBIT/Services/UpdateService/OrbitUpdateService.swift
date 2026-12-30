@@ -94,13 +94,16 @@ final class OrbitUpdateService: ObservableObject {
             }
             let manifest = try JSONDecoder().decode(OrbitUpdateManifest.self, from: data)
             if OrbitVersionComparator.isNewer(manifest.version, than: currentVersion) {
-                let safeDownloadURL = manifest.downloadURL.flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
+                let safeDownloadURL = manifest.downloadURL.flatMap {
+                    OrbitUpdateValidator.isTrustedDownloadURL($0) ? $0 : nil
+                }
+                let safeSHA256 = OrbitUpdateValidator.normalizedSHA256(manifest.sha256)
                 let notice = OrbitUpdateNotice(
                     version: manifest.version,
                     headline: manifest.headline,
                     highlights: manifest.releaseNotes,
                     dateLabel: manifest.publishedAt ?? "",
-                    kind: .updateAvailable(downloadURL: safeDownloadURL)
+                    kind: .updateAvailable(downloadURL: safeDownloadURL, sha256: safeSHA256)
                 )
                 checkState = .updateAvailable(notice)
                 onPresentNotice?(notice)

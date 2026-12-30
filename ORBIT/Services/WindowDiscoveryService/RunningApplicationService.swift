@@ -31,11 +31,16 @@ private final class ActivationObserverToken: @unchecked Sendable {
 @MainActor
 final class RunningApplicationService {
     private var mruOrder: [pid_t] = []
+    private var lastActiveNonOrbitPID: pid_t?
     private var observerToken: ActivationObserverToken?
 
     init() {
-        if let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier {
-            mruOrder = [frontmost]
+        let selfPID = getpid()
+        if let frontmost = NSWorkspace.shared.frontmostApplication {
+            mruOrder = [frontmost.processIdentifier]
+            if frontmost.processIdentifier != selfPID && frontmost.activationPolicy == .regular {
+                lastActiveNonOrbitPID = frontmost.processIdentifier
+            }
         }
         let token = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -60,6 +65,40 @@ final class RunningApplicationService {
         if mruOrder.count > 128 {
             mruOrder.removeLast(mruOrder.count - 128)
         }
+        if pid != getpid(),
+           let app = NSRunningApplication(processIdentifier: pid),
+           app.activationPolicy == .regular,
+           !app.isTerminated {
+            lastActiveNonOrbitPID = pid
+        }
+    }
+
+    /// Returns the most recently activated regular non-Orbit application still running,
+    /// or `nil` if none has been activated yet (never picks an arbitrary background app).
+    func lastActiveNonOrbitApplication() -> NSRunningApplication? {
+        let selfPID = getpid()
+        if let front = NSWorkspace.shared.frontmostApplication,
+           front.processIdentifier != selfPID,
+           front.activationPolicy == .regular,
+           !front.isTerminated {
+            return front
+        }
+        if let tracked = lastActiveNonOrbitPID,
+           tracked != selfPID,
+           let app = NSRunningApplication(processIdentifier: tracked),
+           app.activationPolicy == .regular,
+           !app.isTerminated {
+            return app
+        }
+        for pid in mruOrder where pid != selfPID {
+            if let app = NSRunningApplication(processIdentifier: pid),
+               app.activationPolicy == .regular,
+               !app.isTerminated {
+                lastActiveNonOrbitPID = pid
+                return app
+            }
+        }
+        return nil
     }
 
     func mruRank(for pid: pid_t) -> Int {
@@ -74,12 +113,24 @@ final class RunningApplicationService {
         excludedBundleIDs: Set<String> = []
     ) -> [SwitchableApplication] {
         let selfPID = getpid()
+        let selfHasVisibleWindow = NSApp.windows.contains { window in
+            guard window.isVisible, !(window is NSPanel), window.canBecomeMain else { return false }
+            guard window.frame.width > 0 && window.frame.height > 0 else { return false }
+            let className = NSStringFromClass(type(of: window))
+            return !className.contains("NSStatusBarWindow") && !className.contains("Popover")
+        }
         let apps = NSWorkspace.shared.runningApplications
             .filter { app in
-                app.activationPolicy == .regular
-                    && !app.isTerminated
-                    && app.processIdentifier != selfPID
-                    && !(app.bundleIdentifier.map { excludedBundleIDs.contains($0) } ?? false)
+                let isSelf = app.processIdentifier == selfPID
+                guard !app.isTerminated,
+                      app.activationPolicy == .regular,
+                      !(app.bundleIdentifier.map { excludedBundleIDs.contains($0) } ?? false) else {
+                    return false
+                }
+                if isSelf {
+                    return selfHasVisibleWindow
+                }
+                return true
             }
             .map { app in
                 SwitchableApplication(application: app, lastActiveRank: mruRank(for: app.processIdentifier))

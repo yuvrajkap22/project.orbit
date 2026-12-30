@@ -17,8 +17,10 @@ struct MenuBarPopoverView: View {
 
     @State private var confirmingPID: Int32?
     @State private var showClipboardDrawer = false
+    @State private var showSnapDrawer = false
     @State private var clipboardQuery = ""
     @State private var copiedItemID: UUID?
+    @State private var appliedLayoutID: UUID?
     @FocusState private var clipboardSearchFocused: Bool
 
     var onOpenWindow: (NavigationSection?) -> Void
@@ -32,7 +34,7 @@ struct MenuBarPopoverView: View {
     }
 
     private var tabAnimation: Animation? {
-        reduceMotion ? nil : OrbitTheme.Motion.quick
+        OrbitMotion.resolve(systemReduceMotion: systemReduceMotion, preferenceRaw: motionPreference, kind: .quick)
     }
 
     /// Strictly shows ONLY tabs corresponding to widgets currently toggled ON in Settings → Menu Bar.
@@ -124,11 +126,20 @@ struct MenuBarPopoverView: View {
                 HStack(spacing: 8) {
                     OrbitMark(size: 24, style: .appBadge)
                     Text("Orbit")
-                        .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                        .font(OrbitTypography.body.weight(.bold))
                         .tracking(-0.2)
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                 }
                 Spacer()
+
+                // Inline Window Snap drawer trigger
+                MenuBarHeaderIconButton(
+                    symbol: showSnapDrawer ? "rectangle.split.2x2.fill" : "rectangle.split.2x2",
+                    active: showSnapDrawer,
+                    helpText: "Window Snap & Layouts",
+                    accessibilityLabel: "Toggle Window Snap",
+                    action: toggleSnapDrawer
+                )
 
                 // Zero-space Clipboard History trigger (immediately left of Settings)
                 MenuBarHeaderIconButton(
@@ -151,6 +162,8 @@ struct MenuBarPopoverView: View {
 
             if showClipboardDrawer {
                 clipboardDrawerBody
+            } else if showSnapDrawer {
+                snapDrawerBody
             } else {
                 metricsPopoverBody
             }
@@ -160,6 +173,8 @@ struct MenuBarPopoverView: View {
                 Button {
                     if showClipboardDrawer {
                         onOpenWindow(.clipboard)
+                    } else if showSnapDrawer {
+                        onOpenWindow(.settings)
                     } else {
                         let target: NavigationSection = switch activeTab {
                         case .cpu, .ram, .gpu: .systemMonitor
@@ -194,14 +209,31 @@ struct MenuBarPopoverView: View {
         .onChange(of: model.isMenuBarPopoverVisible) { _, visible in
             if !visible {
                 showClipboardDrawer = false
+                showSnapDrawer = false
                 clipboardQuery = ""
                 confirmingPID = nil
             }
         }
     }
 
+    private func toggleSnapDrawer() {
+        confirmingPID = nil
+        showClipboardDrawer = false
+        if reduceMotion {
+            showSnapDrawer.toggle()
+        } else {
+            withAnimation(tabAnimation) {
+                showSnapDrawer.toggle()
+            }
+        }
+        if showSnapDrawer {
+            model.refreshPermissions()
+        }
+    }
+
     private func toggleClipboardDrawer() {
         confirmingPID = nil
+        showSnapDrawer = false
         if reduceMotion {
             showClipboardDrawer.toggle()
         } else {
@@ -266,11 +298,11 @@ struct MenuBarPopoverView: View {
             VStack(spacing: 5) {
                 HStack {
                     Text(processHeaderLeft)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(OrbitTypography.caption.weight(.medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Spacer()
                     Text(processHeaderRight)
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                 }
                 .padding(.horizontal, 4)
@@ -279,7 +311,7 @@ struct MenuBarPopoverView: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text("Sampling live processes…")
-                            .font(.system(size: 11.5))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     .frame(maxWidth: .infinity, minHeight: 72)
@@ -317,6 +349,160 @@ struct MenuBarPopoverView: View {
             }
     }
 
+    // MARK: - Inline Window Snap Drawer
+
+    private var snapDrawerBody: some View {
+        let actions: [WindowSnapAction] = [
+            .leftHalf, .rightHalf,
+            .topHalf, .bottomHalf,
+            .topLeft, .topRight,
+            .bottomLeft, .bottomRight,
+            .center, .maximize
+        ]
+
+        return VStack(spacing: 10) {
+            HStack {
+                Button {
+                    toggleSnapDrawer()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: OrbitIconScale.small, weight: .semibold))
+                        Text("Back")
+                            .font(OrbitTypography.caption.weight(.medium))
+                    }
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Text("Window Snap")
+                    .font(OrbitTypography.caption.weight(.semibold))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+
+                Spacer()
+
+                Text(model.lastActiveTargetAppName.map { "Target: \($0)" } ?? "No app")
+                    .font(OrbitTypography.caption.weight(.medium))
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                    .frame(maxWidth: 112, alignment: .trailing)
+            }
+
+            if !model.permissions.accessibility.isGranted {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Accessibility access is required to snap or arrange windows.")
+                        .font(OrbitTypography.caption)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    Button("Open Accessibility Settings") {
+                        PermissionCheckService.requestAccessibility()
+                    }
+                    .buttonStyle(OrbitSecondaryButtonStyle())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(OrbitColors.warning(scheme).opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else if !model.windowMgmtConfig.enabled {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Window snapping is turned off. Enable it below or in Settings → Window Snapping.")
+                        .font(OrbitTypography.caption)
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    Button("Enable Window Snapping") {
+                        var updated = model.windowMgmtConfig
+                        updated.enabled = true
+                        model.updateWindowManagementConfig(updated)
+                    }
+                    .buttonStyle(OrbitSecondaryButtonStyle())
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(actions) { action in
+                        MenuBarSnapTileButton(
+                            action: action,
+                            shortcut: model.windowMgmtConfig.binding(for: action)?.displayName,
+                            reduceMotion: reduceMotion
+                        ) {
+                            model.snapFrontmostWindow(action)
+                        }
+                    }
+                }
+
+                VStack(spacing: 5) {
+                    ForEach(model.windowMgmtConfig.allLayouts.prefix(4)) { layout in
+                        let isApplied = appliedLayoutID == layout.id
+                        HStack(spacing: 8) {
+                            Text(layout.name)
+                                .font(OrbitTypography.caption.weight(.medium))
+                                .foregroundStyle(OrbitColors.primaryInk(scheme))
+                                .lineLimit(1)
+                            Spacer()
+                            Button(isApplied ? "Applied" : "Apply") {
+                                model.applyWindowLayout(layout)
+                                if reduceMotion {
+                                    appliedLayoutID = layout.id
+                                } else {
+                                    withAnimation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick)) {
+                                        appliedLayoutID = layout.id
+                                    }
+                                }
+                                Task { @MainActor in
+                                    try? await Task.sleep(for: .milliseconds(1100))
+                                    if appliedLayoutID == layout.id {
+                                        if reduceMotion {
+                                            appliedLayoutID = nil
+                                        } else {
+                                            withAnimation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick)) {
+                                                appliedLayoutID = nil
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(OrbitTypography.caption.weight(.semibold))
+                            .foregroundStyle(isApplied ? OrbitColors.onLimeInk : OrbitColors.primaryInk(scheme))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(isApplied ? OrbitColors.lime(scheme) : OrbitColors.cardSurface(scheme), in: Capsule())
+                            .overlay {
+                                Capsule().stroke(isApplied ? Color.clear : OrbitColors.hairline(scheme), lineWidth: 1)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+            }
+
+            if let feedback = model.windowMgmtFeedback {
+                HStack(spacing: 6) {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: OrbitIconScale.small))
+                        .foregroundStyle(OrbitColors.warning(scheme))
+                    Text(feedback)
+                        .font(OrbitTypography.caption)
+                        .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(OrbitColors.warning(scheme).opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: -3)))
+            }
+        }
+    }
+
     // MARK: - Inline Clipboard Drawer (`⌥⇧V`)
 
     private var filteredClipboardItems: [ClipboardItem] {
@@ -342,9 +528,9 @@ struct MenuBarPopoverView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.small, weight: .semibold))
                         Text("Back")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(OrbitTypography.caption.weight(.medium))
                     }
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .padding(.horizontal, 10)
@@ -356,7 +542,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
 
                 Text("Clipboard")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
 
                 Spacer()
@@ -366,7 +552,7 @@ struct MenuBarPopoverView: View {
                     copiedItemID = nil
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .foregroundStyle(model.clipboard.items.isEmpty ? OrbitColors.tertiaryInk(scheme) : OrbitColors.danger(scheme))
                 .disabled(model.clipboard.items.isEmpty)
                 .padding(.horizontal, 10)
@@ -376,11 +562,11 @@ struct MenuBarPopoverView: View {
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 TextField("Filter clipboard (⌥⇧V)", text: $clipboardQuery)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .focused($clipboardSearchFocused)
                 if !clipboardQuery.isEmpty {
@@ -388,7 +574,7 @@ struct MenuBarPopoverView: View {
                         clipboardQuery = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12))
+                            .font(.system(size: OrbitIconScale.regular))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     .buttonStyle(.plain)
@@ -408,13 +594,13 @@ struct MenuBarPopoverView: View {
             if filteredClipboardItems.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 20))
+                        .font(.system(size: OrbitIconScale.large))
                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     Text(clipboardQuery.isEmpty ? "Clipboard history is empty" : "No matches for “\(clipboardQuery)”")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(OrbitTypography.caption.weight(.medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Text("Copy text, links, or images locally to see them here.")
-                        .font(.system(size: 10.5))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                         .multilineTextAlignment(.center)
                 }
@@ -429,7 +615,7 @@ struct MenuBarPopoverView: View {
                         HStack(spacing: 8) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.previewText)
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(OrbitTypography.caption.weight(.medium))
                                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                                     .lineLimit(2)
                                     .truncationMode(.tail)
@@ -440,7 +626,7 @@ struct MenuBarPopoverView: View {
                                     Text(relativeTimestamp(item.createdAt))
                                         .monospacedDigit()
                                 }
-                                .font(.system(size: 10.5))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -456,7 +642,7 @@ struct MenuBarPopoverView: View {
                                 }
                             } label: {
                                 Text(isCopied ? "Copied" : "Copy")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .font(OrbitTypography.caption.weight(.semibold))
                                     .foregroundStyle(isCopied ? OrbitColors.onLimeInk : OrbitColors.primaryInk(scheme))
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4)
@@ -512,17 +698,17 @@ struct MenuBarPopoverView: View {
         return VStack(spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(warm ? OrbitFormat.percent(cpu.total) : "…")
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .font(OrbitTypography.display.weight(.semibold))
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                 Spacer()
                 Text("\(model.hostInfo.physicalCoreCount)-core · \(model.hostInfo.chipName)")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(OrbitTypography.mono)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
             }
 
-            miniBarHistory(values: cpuBars, activeColor: OrbitColors.periwinkle(scheme))
+            miniBarHistory(values: cpuBars, activeColor: OrbitColors.cpu(scheme))
 
             HStack {
                 Text("System \(warm ? OrbitFormat.percent(cpu.system) : "—")")
@@ -531,7 +717,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
                 Text("Idle \(warm ? OrbitFormat.percent(cpu.idle) : "—")")
             }
-            .font(.system(size: 11.5).monospacedDigit())
+            .font(OrbitTypography.caption.monospacedDigit())
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .padding(13)
@@ -560,17 +746,17 @@ struct MenuBarPopoverView: View {
             HStack(alignment: .center) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(OrbitFormat.percent(mem.utilization))
-                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.display.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                     Text(OrbitFormat.memoryBytes(mem.usedBytes))
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .monospacedDigit()
                 }
                 Spacer()
                 Text(mem.pressure.rawValue)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(badgeInk)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3.5)
@@ -580,7 +766,7 @@ struct MenuBarPopoverView: View {
             GeometryReader { proxy in
                 let w = max(1, proxy.size.width - 12)
                 HStack(spacing: 4) {
-                    Capsule().fill(OrbitColors.periwinkle(scheme)).frame(width: w * appFrac)
+                    Capsule().fill(OrbitColors.ram(scheme)).frame(width: w * appFrac)
                     Capsule().fill(OrbitColors.warning(scheme)).frame(width: w * wiredFrac)
                     Capsule().fill(OrbitColors.signal(scheme)).frame(width: w * compFrac)
                     Capsule().fill(OrbitColors.surfaceMuted(scheme)).frame(width: w * freeFrac)
@@ -595,7 +781,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
                 Text("Swap \(OrbitFormat.memoryBytes(mem.swapUsedBytes))")
             }
-            .font(.system(size: 11.5).monospacedDigit())
+            .font(OrbitTypography.caption.monospacedDigit())
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .padding(13)
@@ -614,16 +800,16 @@ struct MenuBarPopoverView: View {
             HStack(alignment: .center) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(bat.chargeFraction.map { OrbitFormat.percent($0) } ?? "AC")
-                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.display.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                     Text(bat.powerSource.rawValue)
-                        .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 }
                 Spacer()
                 Text(bat.isLowPowerModeEnabled ? "Low Power" : stateLabel)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(OrbitColors.onLimeInk)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3.5)
@@ -662,14 +848,14 @@ struct MenuBarPopoverView: View {
         return VStack(spacing: 10) {
             HStack(alignment: .center) {
                 Text(net.connectionState.rawValue)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(OrbitColors.onLimeInk)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3.5)
                     .background(isOnline ? OrbitColors.lime(scheme) : OrbitColors.warning(scheme), in: Capsule())
                 Spacer()
                 Text("\(net.primaryKind.rawValue)\(net.primaryInterface.map { " (\($0))" } ?? "")")
-                    .font(.system(size: 11.5))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
             }
@@ -677,10 +863,10 @@ struct MenuBarPopoverView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Download")
-                        .font(.system(size: 11))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Text(net.isWarm ? OrbitFormat.byteRate(net.downloadBytesPerSecond) : "…")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.metric)
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -690,10 +876,10 @@ struct MenuBarPopoverView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Upload")
-                        .font(.system(size: 11))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Text(net.isWarm ? OrbitFormat.byteRate(net.uploadBytesPerSecond) : "…")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.metric)
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -702,14 +888,14 @@ struct MenuBarPopoverView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            miniBarHistory(values: networkBars, activeColor: OrbitColors.signal(scheme), alternateColor: OrbitColors.periwinkle(scheme))
+            miniBarHistory(values: networkBars, activeColor: OrbitColors.download(scheme), alternateColor: OrbitColors.upload(scheme))
 
             HStack {
                 Text(primaryIP)
                 Spacer()
                 Text("↓ \(OrbitFormat.diskBytes(net.sessionDownloadedBytes)) · ↑ \(OrbitFormat.diskBytes(net.sessionUploadedBytes))")
             }
-            .font(.system(size: 11, design: .monospaced))
+            .font(OrbitTypography.mono)
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
             .monospacedDigit()
         }
@@ -730,11 +916,11 @@ struct MenuBarPopoverView: View {
             HStack(alignment: .center) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(vol.totalBytes > 0 ? OrbitFormat.percent(util) : "—")
-                        .font(.system(size: 32, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.display.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                     Text("\(OrbitFormat.diskBytes(vol.usedBytes)) / \(OrbitFormat.diskBytes(vol.totalBytes))")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -742,7 +928,7 @@ struct MenuBarPopoverView: View {
                 }
                 Spacer()
                 Text("\(freePct) free")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(badgeInk)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
@@ -766,7 +952,7 @@ struct MenuBarPopoverView: View {
                 Text("Free \(OrbitFormat.diskBytes(vol.availableBytes))")
                     .monospacedDigit()
             }
-            .font(.system(size: 11.5))
+            .font(OrbitTypography.caption)
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .padding(13)
@@ -782,12 +968,12 @@ struct MenuBarPopoverView: View {
         return VStack(spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(gpu.utilization.map { OrbitFormat.percent($0) } ?? "N/A")
-                    .font(.system(size: 32, weight: .semibold, design: .rounded))
+                    .font(OrbitTypography.display.weight(.semibold))
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                 Spacer()
                 Text(gpu.name ?? "Public API unavailable")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(OrbitTypography.mono)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -802,7 +988,7 @@ struct MenuBarPopoverView: View {
                 Spacer()
                 Text("In-use \(memText)")
             }
-            .font(.system(size: 11).monospacedDigit())
+            .font(OrbitTypography.caption.monospacedDigit())
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .padding(13)
@@ -861,10 +1047,10 @@ struct MenuBarPopoverView: View {
     private func vitalColumn(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label)
-                .font(.system(size: 11))
+                .font(OrbitTypography.caption)
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
             Text(value)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(OrbitTypography.mono.weight(.semibold))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                 .monospacedDigit()
         }
@@ -897,13 +1083,13 @@ private struct MenuBarProcessRow: View {
                     .frame(width: 16, height: 16)
             } else {
                 Image(systemName: "gearshape.2")
-                    .font(.system(size: 11))
+                    .font(.system(size: OrbitIconScale.small))
                     .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     .frame(width: 16, height: 16)
             }
 
             Text(process.name)
-                .font(.system(size: 12, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -914,7 +1100,7 @@ private struct MenuBarProcessRow: View {
                 HStack(spacing: 4) {
                     Button("Quit") { onQuit(false) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(OrbitTypography.caption.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2.5)
@@ -922,7 +1108,7 @@ private struct MenuBarProcessRow: View {
 
                     Button("Force") { onQuit(true) }
                         .buttonStyle(.plain)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(OrbitTypography.caption.weight(.semibold))
                         .foregroundStyle(OrbitColors.danger(scheme))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2.5)
@@ -932,21 +1118,22 @@ private struct MenuBarProcessRow: View {
                         onCancel()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(.system(size: OrbitIconScale.small, weight: .bold))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .frame(width: 18, height: 18)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Cancel quit \(process.name)")
                 }
             } else {
                 Text(metricText)
-                    .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                    .font(OrbitTypography.mono)
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
 
                 if process.isProtected {
                     Image(systemName: "lock.fill")
-                        .font(.system(size: 10))
+                        .font(.system(size: OrbitIconScale.small))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .frame(width: 24, height: 24)
                         .help("Protected system process")
@@ -986,7 +1173,7 @@ private struct MenuBarHeaderIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: OrbitIconScale.regular, weight: .medium))
                 .foregroundStyle(
                     active
                         ? OrbitColors.onInkPill(scheme)
@@ -1001,7 +1188,7 @@ private struct MenuBarHeaderIconButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
+        .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: isHovering)
         .help(helpText)
         .accessibilityLabel(accessibilityLabel)
     }
@@ -1019,7 +1206,7 @@ private struct MenuBarTabButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: compact ? 10.5 : 11.5, weight: isSelected ? .semibold : .medium))
+                .font(OrbitTypography.caption.weight(isSelected ? .semibold : .medium))
                 .foregroundStyle(
                     isSelected
                         ? OrbitColors.onInkPill(scheme)
@@ -1040,5 +1227,64 @@ private struct MenuBarTabButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
+    }
+}
+
+private struct MenuBarSnapTileButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @State private var isHovering = false
+    let action: WindowSnapAction
+    let shortcut: String?
+    let reduceMotion: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 6) {
+                Image(systemName: action.symbol)
+                    .font(.system(size: OrbitIconScale.small))
+                    .foregroundStyle(isHovering ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
+                Text(action.rawValue)
+                    .font(OrbitTypography.caption.weight(.medium))
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                if let shortcut {
+                    Text(shortcut)
+                        .font(OrbitTypography.mono)
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                }
+            }
+            .foregroundStyle(OrbitColors.primaryInk(scheme))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                isHovering ? OrbitColors.primaryTint(scheme).opacity(0.75) : OrbitColors.subtleWell(scheme),
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(isHovering ? OrbitColors.primaryIndigo(scheme).opacity(0.35) : .clear, lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(SnapTilePressStyle(reduceMotion: reduceMotion))
+        .onHover { hovering in
+            if reduceMotion {
+                isHovering = hovering
+            } else {
+                withAnimation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick)) {
+                    isHovering = hovering
+                }
+            }
+        }
+    }
+}
+
+private struct SnapTilePressStyle: ButtonStyle {
+    let reduceMotion: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1.0)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: configuration.isPressed)
     }
 }

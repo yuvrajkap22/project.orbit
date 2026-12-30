@@ -16,14 +16,12 @@ struct BatteryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.comfortable) {
-                HStack(alignment: .center) {
-                    OrbitSectionHeader(
-                        title: "Battery & Power",
-                        detail: battery.hasInternalBattery
-                            ? "Live IOKit power source and AppleSmartBattery readings."
-                            : "Desktop Mac detected — powered directly via AC."
-                    )
-                    Spacer()
+                OrbitPageHeader(
+                    title: "Battery & Power",
+                    subtitle: battery.hasInternalBattery
+                        ? "Live IOKit power source and AppleSmartBattery readings."
+                        : "Desktop Mac detected — powered directly via AC."
+                ) {
                     if battery.isLowPowerModeEnabled {
                         OrbitPill(title: "Low Power Mode", tint: OrbitColors.warning(scheme), systemImage: "bolt.slash")
                     } else {
@@ -205,7 +203,7 @@ struct BatteryView: View {
                                         Image(nsImage: icon).resizable().scaledToFit().frame(width: 16, height: 16)
                                     } else {
                                         Image(systemName: "gearshape.2")
-                                            .font(.system(size: 11))
+                                            .font(.system(size: OrbitIconScale.small))
                                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                                             .frame(width: 16, height: 16)
                                     }

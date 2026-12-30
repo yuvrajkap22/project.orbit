@@ -28,41 +28,23 @@ struct ClipboardView: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                // Header row
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 10) {
-                            Text("Clipboard")
-                                .font(.system(size: 28, weight: .semibold, design: .rounded))
-                                .tracking(-0.5)
-                                .foregroundStyle(OrbitColors.primaryInk(scheme))
-
-                            Text(clipboard.config.isPaused ? "Paused" : "Local only")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(OrbitColors.onLimeInk)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(
-                                    clipboard.config.isPaused ? OrbitColors.warning(scheme) : OrbitColors.lime(scheme),
-                                    in: Capsule()
-                                )
-                        }
-                        Text("History stays strictly on this Mac. Concealed types & password managers are skipped.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                    }
-
-                    Spacer()
-
+                OrbitPageHeader(
+                    title: "Clipboard",
+                    subtitle: "History stays strictly on this Mac. Concealed types & password managers are skipped.",
+                    badgeTitle: clipboard.config.isPaused ? "Paused" : "Local only",
+                    badgeTint: clipboard.config.isPaused ? OrbitColors.warning(scheme) : OrbitColors.lime(scheme),
+                    badgeInk: OrbitColors.onLimeInk
+                ) {
                     HStack(spacing: 8) {
                         Button {
                             clipboard.setPaused(!clipboard.config.isPaused)
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: clipboard.config.isPaused ? "play.fill" : "pause.fill")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.system(size: OrbitIconScale.small, weight: .semibold))
                                 Text(clipboard.config.isPaused ? "Resume" : "Pause")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(OrbitTypography.subheadline)
+                                    .fontWeight(.semibold)
                             }
                             .foregroundStyle(clipboard.config.isPaused ? .white : OrbitColors.primaryInk(scheme))
                             .padding(.horizontal, 14)
@@ -83,7 +65,7 @@ struct ClipboardView: View {
                             showPrivacySettings.toggle()
                         } label: {
                             Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                                 .frame(width: 34, height: 34)
                                 .background(OrbitColors.cardSurface(scheme), in: Circle())
@@ -91,6 +73,7 @@ struct ClipboardView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Clipboard retention & privacy settings")
+                        .accessibilityLabel("Clipboard privacy settings")
                         .popover(isPresented: $showPrivacySettings, arrowEdge: .bottom) {
                             ClipboardPreferencesPopover(clipboard: clipboard)
                         }
@@ -99,7 +82,7 @@ struct ClipboardView: View {
                             confirmClear = true
                         } label: {
                             Text("Clear")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(OrbitTypography.caption.weight(.medium))
                                 .foregroundStyle(OrbitColors.danger(scheme))
                                 .padding(.horizontal, 13)
                                 .padding(.vertical, 8)
@@ -107,8 +90,65 @@ struct ClipboardView: View {
                                 .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
                         }
                         .buttonStyle(.plain)
-                        .disabled(clipboard.items.isEmpty)
+                        .disabled(clipboard.items.isEmpty && clipboard.storageNotice == nil)
                     }
+                }
+
+                if let notice = clipboard.storageNotice {
+                    HStack(spacing: 10) {
+                        Image(systemName: clipboard.isPersistencePaused ? "lock.trianglebadge.exclamationmark" : "info.circle")
+                            .font(.system(size: OrbitIconScale.regular))
+                            .foregroundStyle(clipboard.isPersistencePaused ? OrbitColors.warning(scheme) : OrbitColors.primaryIndigo(scheme))
+                        Text(notice)
+                            .font(OrbitTypography.caption)
+                            .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        Spacer()
+                        if clipboard.isPersistencePaused {
+                            Button("Retry") {
+                                clipboard.retryStorageLoad()
+                            }
+                            .buttonStyle(OrbitSecondaryButtonStyle())
+                        }
+                        Button {
+                            clipboard.storageNotice = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: OrbitIconScale.small, weight: .semibold))
+                                .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss clipboard notice")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(
+                        (clipboard.isPersistencePaused ? OrbitColors.warning(scheme) : OrbitColors.primaryIndigo(scheme)).opacity(0.10),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    )
+                }
+
+                if let skipped = clipboard.lastSkippedReason {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.system(size: OrbitIconScale.regular))
+                            .foregroundStyle(OrbitColors.warning(scheme))
+                        Text(skipped)
+                            .font(OrbitTypography.caption)
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        Spacer()
+                        Button {
+                            clipboard.lastSkippedReason = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: OrbitIconScale.small, weight: .semibold))
+                                .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss skipped item notice")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
 
                 // Summary KPI bento strip
@@ -124,11 +164,11 @@ struct ClipboardView: View {
                     HStack(spacing: 10) {
                         HStack(spacing: 8) {
                             Image(systemName: "magnifyingglass")
-                                .font(.system(size: 13))
+                                .font(.system(size: OrbitIconScale.regular))
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             TextField("Search copied text, URLs, or source app", text: $query)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 12.5))
+                                .font(OrbitTypography.body)
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                             if !query.isEmpty {
                                 Button { query = "" } label: {
@@ -136,6 +176,7 @@ struct ClipboardView: View {
                                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel("Clear search")
                             }
                         }
                         .padding(.horizontal, 12)
@@ -162,15 +203,15 @@ struct ClipboardView: View {
                     if filteredItems.isEmpty {
                         VStack(spacing: 8) {
                             Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 26, weight: .light))
+                                .font(.system(size: OrbitIconScale.hero, weight: .light))
                                 .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                             Text(clipboard.items.isEmpty ? "No clipboard items yet" : "No items match your filter")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(OrbitTypography.body.weight(.semibold))
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                             Text(clipboard.items.isEmpty
                                  ? "Copy text, links, or images anywhere on macOS to capture them locally here."
                                  : "Clear the search query or switch category filters.")
-                                .font(.system(size: 12))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         }
                         .frame(maxWidth: .infinity)
@@ -180,6 +221,7 @@ struct ClipboardView: View {
                             ForEach(filteredItems) { item in
                                 ClipboardItemRow(
                                     item: item,
+                                    thumbnail: clipboard.thumbnailCache[item.id],
                                     isJustCopied: justCopiedID == item.id,
                                     onCopy: {
                                         clipboard.copyToPasteboard(item)
@@ -193,6 +235,11 @@ struct ClipboardView: View {
                                     onToggleFavorite: { clipboard.toggleFavorite(id: item.id) },
                                     onDelete: { clipboard.deleteItem(id: item.id) }
                                 )
+                                .onAppear {
+                                    if item.kind == .image {
+                                        clipboard.requestThumbnail(for: item)
+                                    }
+                                }
                             }
                         }
                     }
@@ -206,7 +253,7 @@ struct ClipboardView: View {
 
                 // Honest privacy footnote
                 Text("Note: Orbit checks standard concealed pasteboard markers and excluded password managers, but no app can detect every sensitive string automatically. Pause anytime before copying secrets.")
-                    .font(.system(size: 11))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .padding(.horizontal, 6)
             }
@@ -225,23 +272,23 @@ struct ClipboardView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Deleted clipboard entries cannot be recovered.")
+            Text("Clearing everything also removes encrypted images, migration backups, and any corrupt file copies. This cannot be undone.")
         }
     }
 
     private func clipboardStatCard(_ label: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
             Text(value)
-                .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                .font(OrbitTypography.mono.weight(.semibold))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(detail)
-                .font(.system(size: 10.5))
+                .font(OrbitTypography.caption)
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 .lineLimit(1)
         }
@@ -258,10 +305,10 @@ struct ClipboardView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 10))
+                    Image(systemName: icon).font(.system(size: OrbitIconScale.small))
                 }
                 Text(label)
-                    .font(.system(size: 11.5, weight: isActive ? .semibold : .medium))
+                    .font(OrbitTypography.caption.weight(isActive ? .semibold : .medium))
                     .lineLimit(1)
             }
             .foregroundStyle(isActive ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
@@ -278,6 +325,7 @@ private struct ClipboardItemRow: View {
     @State private var isHovering = false
 
     let item: ClipboardItem
+    let thumbnail: NSImage?
     let isJustCopied: Bool
     let onCopy: () -> Void
     let onTogglePin: () -> Void
@@ -293,7 +341,7 @@ private struct ClipboardItemRow: View {
     var body: some View {
         HStack(spacing: 12) {
             // Content icon or small image preview
-            if item.kind == .image, let data = item.imageData, let nsImage = NSImage(data: data) {
+            if item.kind == .image, let nsImage = thumbnail {
                 Image(nsImage: nsImage)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
@@ -305,7 +353,7 @@ private struct ClipboardItemRow: View {
                     }
             } else {
                 Image(systemName: item.kind.symbol)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                     .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                     .frame(width: 36, height: 36)
                     .background(OrbitColors.cardSurface(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -317,23 +365,23 @@ private struct ClipboardItemRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.previewText)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(OrbitTypography.body.weight(.medium))
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .lineLimit(2)
                     .truncationMode(.tail)
 
                 HStack(spacing: 8) {
                     Text(item.kind.rawValue)
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .font(OrbitTypography.mono.weight(.semibold))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     if let source = item.sourceAppName, !source.isEmpty {
                         Text("· \(source)")
-                            .font(.system(size: 10.5))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .lineLimit(1)
                     }
                     Text("· \(Self.timeFormatter.localizedString(for: item.createdAt, relativeTo: .now))")
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .monospacedDigit()
                 }
@@ -343,7 +391,7 @@ private struct ClipboardItemRow: View {
             HStack(spacing: 4) {
                 Button(action: onCopy) {
                     Text(isJustCopied ? "Copied" : "Copy")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(OrbitTypography.caption.weight(.semibold))
                         .foregroundStyle(isJustCopied ? OrbitColors.onLimeInk : .white)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
@@ -400,7 +448,7 @@ private struct ClipboardItemRow: View {
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: OrbitIconScale.small, weight: .semibold))
                 .foregroundStyle(active ? tint : (isDestructive && isHovering ? OrbitColors.danger(scheme) : OrbitColors.secondaryInk(scheme)))
                 .frame(width: 26, height: 26)
                 .contentShape(Circle())
@@ -417,14 +465,14 @@ private struct ClipboardPreferencesPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Clipboard Privacy & Retention")
-                .font(.system(size: 13, weight: .semibold))
+                .font(OrbitTypography.body.weight(.semibold))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
 
             Divider()
 
             HStack {
                 Text("Retention")
-                    .font(.system(size: 12))
+                    .font(OrbitTypography.caption)
                 Spacer()
                 OrbitPillMenu(clipboard.config.retention.rawValue) {
                     ForEach(ClipboardRetentionPolicy.allCases) { policy in
@@ -439,7 +487,7 @@ private struct ClipboardPreferencesPopover: View {
 
             HStack {
                 Text("History cap")
-                    .font(.system(size: 12))
+                    .font(OrbitTypography.caption)
                 Spacer()
                 OrbitPillMenu("\(clipboard.config.maxItems) items") {
                     ForEach([25, 50, 100, 250, 500], id: \.self) { cap in
@@ -463,7 +511,7 @@ private struct ClipboardPreferencesPopover: View {
                     }
                 )
             )
-            .font(.system(size: 12))
+            .font(OrbitTypography.caption)
             .tint(OrbitColors.primaryIndigo(scheme))
 
             Toggle(
@@ -477,7 +525,7 @@ private struct ClipboardPreferencesPopover: View {
                     }
                 )
             )
-            .font(.system(size: 12))
+            .font(OrbitTypography.caption)
             .tint(OrbitColors.primaryIndigo(scheme))
         }
         .padding(16)

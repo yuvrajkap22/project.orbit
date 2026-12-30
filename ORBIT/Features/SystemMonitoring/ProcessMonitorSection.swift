@@ -51,7 +51,7 @@ struct ProcessMonitorSection: View {
                         sortAscending.toggle()
                     } label: {
                         Image(systemName: sortAscending ? "arrow.up" : "arrow.down")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.small, weight: .semibold))
                             .frame(width: 14, height: 14)
                     }
                     .buttonStyle(OrbitSecondaryButtonStyle())
@@ -66,7 +66,7 @@ struct ProcessMonitorSection: View {
                     if !query.isEmpty {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12))
+                                .font(.system(size: OrbitIconScale.regular))
                                 .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                         }
                         .buttonStyle(.plain)
@@ -183,7 +183,7 @@ private struct ProcessRowView: View {
                         Image(nsImage: icon).resizable().scaledToFit()
                     } else {
                         Image(systemName: "gearshape.2")
-                            .font(.system(size: 12.5))
+                            .font(.system(size: OrbitIconScale.regular))
                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     }
                 }
@@ -196,7 +196,7 @@ private struct ProcessRowView: View {
                         .lineLimit(1)
                     if process.isCurrentProcess {
                         Text("Orbit (current)")
-                            .font(.system(size: 9.5))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.accent(scheme))
                     }
                 }
@@ -210,7 +210,7 @@ private struct ProcessRowView: View {
                 .frame(width: 56, alignment: .trailing)
 
             Text(process.status.rawValue)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .foregroundStyle(process.status == .running ? OrbitColors.accent(scheme) : OrbitColors.secondaryInk(scheme))
                 .lineLimit(1)
                 .frame(width: 68, alignment: .center)
@@ -230,7 +230,7 @@ private struct ProcessRowView: View {
             HStack(spacing: 2) {
                 Button(action: onInspect) {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: OrbitIconScale.regular))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -242,7 +242,7 @@ private struct ProcessRowView: View {
                 if process.isRegularApp {
                     Button(action: onActivate) {
                         Image(systemName: "arrow.up.forward.app")
-                            .font(.system(size: 12.5))
+                            .font(.system(size: OrbitIconScale.regular))
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())
                     }

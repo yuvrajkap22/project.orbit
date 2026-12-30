@@ -21,6 +21,7 @@ public struct OrbitUpdateManifest: Equatable, Codable, Sendable {
     public let headline: String
     public let releaseNotes: [String]
     public let downloadURL: URL?
+    public let sha256: String?
     public let publishedAt: String?
 
     public init(
@@ -29,6 +30,7 @@ public struct OrbitUpdateManifest: Equatable, Codable, Sendable {
         headline: String,
         releaseNotes: [String],
         downloadURL: URL? = nil,
+        sha256: String? = nil,
         publishedAt: String? = nil
     ) {
         self.version = version
@@ -36,14 +38,37 @@ public struct OrbitUpdateManifest: Equatable, Codable, Sendable {
         self.headline = headline
         self.releaseNotes = releaseNotes
         self.downloadURL = downloadURL
+        self.sha256 = sha256
         self.publishedAt = publishedAt
+    }
+}
+
+public enum OrbitUpdateValidator {
+    /// Allows HTTPS downloads only from the public Orbit GitHub Releases path.
+    public static func isTrustedDownloadURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              url.host?.lowercased() == "github.com" else {
+            return false
+        }
+        return url.path.hasPrefix("/yuvrajkap22/project.orbit/releases/")
+    }
+
+    /// Returns a normalized lowercase 64-character SHA-256 hex digest, or `nil` if malformed.
+    public static func normalizedSHA256(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard trimmed.count == 64 else { return nil }
+        let isHex = trimmed.utf8.allSatisfy { byte in
+            (byte >= 48 && byte <= 57) || (byte >= 97 && byte <= 102)
+        }
+        return isHex ? trimmed : nil
     }
 }
 
 public struct OrbitUpdateNotice: Equatable, Identifiable, Sendable {
     public enum Kind: Equatable, Sendable {
         case postUpdate
-        case updateAvailable(downloadURL: URL?)
+        case updateAvailable(downloadURL: URL?, sha256: String? = nil)
     }
 
     public let id = UUID()
@@ -113,14 +138,15 @@ public enum OrbitReleaseHistory {
     public static func current(version: String) -> OrbitReleaseNotes {
         OrbitReleaseNotes(
             version: version,
-            dateLabel: "29 December 2026",
-            headline: "Orbit Free is active — optional Pro features marked Coming Soon.",
+            dateLabel: "30 December 2026",
+            headline: "Developer Cache Cleanup, Dock hiding, and menu bar fixes.",
             highlights: [
-                "Framing Orbit clearly as free today with zero account lock-in and no inactive license buttons.",
-                "Updated Settings → License with an upcoming Orbit Pro roadmap (one-time upgrade, no forced subscriptions).",
-                "Replaced the saved-layouts Pro pill with a Pro · Soon badge so nothing appears locked.",
-                "Updated in-app Release Notes and added clear Gatekeeper install guidance for non-notarized builds.",
-                "Includes SMAppService.mainApp Launch at Login from v1.1.6."
+                "Added Developer Cache cleanup (Xcode DerivedData, npm Cache, Homebrew Cache) with direct-child-only Trash safety, close-tools warning, and read-only Docker disk usage.",
+                "Added KERN_PROCARGS2 process inspection for real npm and brew commands without falsely blocking unrelated Node apps.",
+                "Collapsed Homebrew shortcuts into one summary line with safe internal broken-link counts.",
+                "Switches Orbit out of the Dock and ⌘ Tab when the last window closes while keeping menu bar, hotkeys, and Quick-Paste active.",
+                "Fixed menu bar CPU/RAM/Battery click routing, equal ink-aligned spacing with fixed-width digits, Hide battery percentage setting, fullscreen popover support, and Esc/outside-click dismissal.",
+                "Fixed byte formatting to show “0 KB” instead of “Zero KB”."
             ]
         )
     }

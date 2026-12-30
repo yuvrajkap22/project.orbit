@@ -21,12 +21,12 @@ struct OrbitPillMenu<Content: View>: View {
         } label: {
             HStack(spacing: 8) {
                 Text(label)
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .font(OrbitTypography.mono)
                     .foregroundStyle(isDisabled ? OrbitColors.secondaryInk(scheme) : OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: OrbitIconScale.small, weight: .semibold))
                     .foregroundStyle(isHovering && !isDisabled ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
             }
             .padding(.horizontal, 12)
@@ -83,13 +83,13 @@ struct OrbitSegmentedPills<Selection: Hashable>: View {
                     if reduceMotion {
                         selection = option.value
                     } else {
-                        withAnimation(OrbitTheme.Motion.quick) {
+                        withAnimation(OrbitMotion.resolve(systemReduceMotion: false, kind: .quick)) {
                             selection = option.value
                         }
                     }
                 } label: {
                     Text(option.label)
-                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .font(OrbitTypography.caption.weight(isSelected ? .semibold : .medium))
                         .foregroundStyle(
                             isSelected
                                 ? OrbitColors.onInkPill(scheme)
@@ -135,7 +135,7 @@ struct OrbitCloseCircleButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: OrbitIconScale.small, weight: .bold))
                 .foregroundStyle(isHovering ? Color.white : OrbitColors.secondaryInk(scheme))
                 .frame(width: 24, height: 24)
                 .background(isHovering ? OrbitColors.danger(scheme) : Color.clear, in: Circle())
@@ -143,7 +143,7 @@ struct OrbitCloseCircleButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
+        .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: isHovering)
         .help(helpText ?? accessibilityLabel)
         .accessibilityLabel(accessibilityLabel)
     }

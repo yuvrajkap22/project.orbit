@@ -39,10 +39,12 @@ Canonical design decisions for **Orbit** (native macOS Apple Silicon system usag
 - **Spacing Scale:** `4px`, `8px`, `12px`, `16px`, `24px`, `32px`.
 
 ## 4. UI Contracts
-- **Desktop App Shell:** Floating top bar (`Orbit` brand pill, `Monitor | System | Switcher` segmented pill nav, search pill, `Open Switcher` `#5842F4` pill, circular appearance/alerts buttons), slim left vertical icon rail, and 12-column bento grid. Do **not** include a separate `Active windows` card on the main dashboard — keep it inside `System indicators` (`Option + Tab HUD` toggle).
+- **Data Series Colors (dual-appearance readable):** CPU = lavender (`#9AA6FA` Dark / `#5E64D8` Light), RAM = lime (`#D2F865` Dark / `#5C7D0A` Light), Download = mint (`accent`), Upload = blue (`signal`).
+- **Typography:** 7 whole-number styles in `OrbitTypography` (`display` 28, `title` 22, `section` 15, `body` 13, `caption` 11, `metric` 20, `mono` 12); SF Symbols use `OrbitIconScale`.
+- **Charts:** Always `.monotone` (never `.catmullRom`). Time ticks and units on axes. Max-preserving downsampling surfaces **average + peak** (including memory peaks) with translucent peak band + dashed peak line whenever peak > avg.
+- **Desktop App Shell:** Floating top bar (no `Open Switcher` button), slim left vertical icon rail (`⌥ Tab` dedicated section), and 12-column bento grid with a single proportional equal-height storage bar.
 - **Window Switcher:** Lightweight HUD with clean bento tiles, per-app RAM/CPU badges, shortcuts, and RAM/CPU-friendly defaults (`Live window previews` OFF, `Show RAM & CPU badges` ON, `Solid backdrop mode` ON).
-- **Menu Bar Popovers (`340px`):** Single tight `NSStatusItem` strip with independently clickable segments. Strictly toggle-gated (only show tabs for widgets toggled ON in Settings). Direct non-collapsing Top 10 processes list with Stats.app-style inline `Quit` / `Force` kill controls (`lock` icon on protected system processes).
-- **Download Website:** Single purpose (`Download Orbit.dmg` + `brew install --cask orbit-mac`) using the exact same `Orbit Bento` visual language.
+- **Menu Bar Popovers (`340px`):** Single tight `NSStatusItem` strip with independently clickable segments, inline **Window Snap** and **Clipboard** drawers, strictly toggle-gated tabs, and Top 10 processes with inline `Quit` / `Force` kill controls (`lock` icon on protected system processes).
 
 ## 5. Consistency Checklist
 1. Reuse existing bento card, pill, toggle, and process-row components.

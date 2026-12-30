@@ -15,9 +15,53 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
         self.model = model
     }
 
+    private var showInDockPreference: Bool {
+        UserDefaults.standard.object(forKey: OrbitPreferenceKey.showInDock) as? Bool ?? true
+    }
+
+    /// Returns true if any primary Orbit window (main, onboarding, or standalone Settings window) is currently visible.
+    private func hasVisibleAppWindow() -> Bool {
+        if let mainWindow, mainWindow.isVisible {
+            return true
+        }
+        if let onboardingWindow, onboardingWindow.isVisible {
+            return true
+        }
+        for window in NSApp.windows {
+            guard window.isVisible, !(window is NSPanel) else { continue }
+            let className = NSStringFromClass(type(of: window))
+            if className.contains("NSStatusBarWindow") || className.contains("Popover") {
+                continue
+            }
+            if window.canBecomeMain {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Keeps Orbit in the Dock / ⌘Tab list only while an app window is open AND the user's Dock icon setting is on.
+    func updateActivationPolicyForWindows() {
+        let shouldBeRegular = showInDockPreference && hasVisibleAppWindow()
+        let desired: NSApplication.ActivationPolicy = shouldBeRegular ? .regular : .accessory
+        if NSApp.activationPolicy() != desired {
+            NSApp.setActivationPolicy(desired)
+        }
+    }
+
+    private func restoreActivationPolicyForWindowOpen() {
+        let desired: NSApplication.ActivationPolicy = showInDockPreference ? .regular : .accessory
+        if NSApp.activationPolicy() != desired {
+            NSApp.setActivationPolicy(desired)
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         if let closed = notification.object as? NSWindow, closed == mainWindow {
             model.isMainWindowVisible = false
+        }
+        Task { @MainActor [weak self] in
+            self?.updateActivationPolicyForWindows()
         }
     }
 
@@ -53,6 +97,7 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     func showOnboardingWindow() {
+        restoreActivationPolicyForWindowOpen()
         if let existing = onboardingWindow {
             existing.center()
             existing.makeKeyAndOrderFront(nil)
@@ -78,6 +123,8 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
         window.hasShadow = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.delegate = self
         window.contentView = hosting
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -109,6 +156,7 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
     }
 
     func showMainWindow(selecting section: NavigationSection? = nil, fadeIn: Bool = false) {
+        restoreActivationPolicyForWindowOpen()
         if let section {
             model.selectedSection = section
         }
@@ -144,6 +192,7 @@ final class OrbitWindowCoordinator: NSObject, NSWindowDelegate {
         window.minSize = NSSize(width: 1040, height: 700)
         window.setContentSize(NSSize(width: 1080, height: 720))
         window.isReleasedWhenClosed = false
+        window.isRestorable = false
         window.delegate = self
         window.contentView = hosting
         window.center()
@@ -178,12 +227,32 @@ final class OrbitAppDelegate: NSObject, NSApplicationDelegate {
     var menuBarController: MenuBarStatusController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: ["NSQuitAlwaysKeepsWindows": false])
         let showInDock = UserDefaults.standard.object(forKey: OrbitPreferenceKey.showInDock) as? Bool ?? true
         NSApp.setActivationPolicy(showInDock ? .regular : .accessory)
         menuBarController = MenuBarStatusController(model: model) { [weak self] section in
             self?.coordinator.showMainWindow(selecting: section)
         }
+        model.updateToast.onReleaseNotesWillClose = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.coordinator.updateActivationPolicyForWindows()
+            }
+        }
         coordinator.handleLaunch()
+        Task { @MainActor [weak self] in
+            self?.closeStandaloneSwiftUISettingsWindows()
+        }
+    }
+
+    func closeStandaloneSwiftUISettingsWindows() {
+        for window in NSApp.windows {
+            let id = window.identifier?.rawValue ?? ""
+            if id.contains("com_apple_SwiftUI_Settings_window") || window.title == "Orbit Settings" {
+                window.isRestorable = false
+                window.orderOut(nil)
+                window.close()
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -210,12 +279,13 @@ struct OrbitApp: App {
 
     var body: some Scene {
         Settings {
-            // Render the real Settings view so macOS state restoration can never spawn a blank box.
-            SettingsView(onReplayOnboarding: {
-                appDelegate.coordinator.showOnboardingWindow()
-            })
-            .environmentObject(appDelegate.model)
-            .frame(minWidth: 720, minHeight: 540)
+            // Orbit manages Settings inside the main window via CommandGroup(replacing: .appSettings).
+            // Never keep a duplicate standalone Settings window open or hijack launch.
+            Color.clear
+                .frame(width: 0, height: 0)
+                .onAppear {
+                    appDelegate.closeStandaloneSwiftUISettingsWindows()
+                }
         }
         .commands {
             SidebarCommands()

@@ -14,40 +14,22 @@ struct AltTabView: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                // Header with live status pill, Preview CTA & master enable toggle
-                HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 10) {
-                            Text("⌥ Tab")
-                                .font(.system(size: 28, weight: .semibold, design: .rounded))
-                                .tracking(-0.5)
-                                .foregroundStyle(OrbitColors.primaryInk(scheme))
-
-                            Text(config.enableGlobalHotkey ? "Active" : "Off")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(config.enableGlobalHotkey ? OrbitColors.onLimeInk : OrbitColors.secondaryInk(scheme))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(
-                                    config.enableGlobalHotkey ? OrbitColors.lime(scheme) : OrbitColors.surfaceMuted(scheme),
-                                    in: Capsule()
-                                )
-                        }
-                        Text("Hold \(config.hotkeyPreset.displayName) to cycle apps or windows, release to switch immediately.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                    }
-
-                    Spacer()
-
+                OrbitPageHeader(
+                    title: "⌥ Tab",
+                    subtitle: "Hold \(config.hotkeyPreset.displayName) to cycle apps or windows, release to switch immediately.",
+                    badgeTitle: config.enableGlobalHotkey ? "Active" : "Off",
+                    badgeTint: config.enableGlobalHotkey ? OrbitColors.lime(scheme) : OrbitColors.surfaceMuted(scheme),
+                    badgeInk: config.enableGlobalHotkey ? OrbitColors.onLimeInk : OrbitColors.secondaryInk(scheme)
+                ) {
                     Button {
                         model.previewSwitcherOverlay(mode: config.defaultMode)
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 10, weight: .bold))
+                                .font(.system(size: OrbitIconScale.small, weight: .bold))
                             Text("Preview")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(OrbitTypography.subheadline)
+                                .fontWeight(.semibold)
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14)
@@ -92,7 +74,7 @@ struct AltTabView: View {
                                         model.updateSwitcherConfig(updated)
                                     }
                                     if reduceMotion { action() }
-                                    else { withAnimation(.spring(response: 0.24, dampingFraction: 0.84), action) }
+                                    else { withAnimation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .transition), action) }
                                 }
                             }
                         }
@@ -101,12 +83,12 @@ struct AltTabView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Card preview style")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(OrbitTypography.body.weight(.semibold))
                                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                                 Text(config.showWindowThumbnails
                                      ? "Captures live window previews (uses Screen Recording)."
                                      : "Zero capture overhead — shows crisp app icons only.")
-                                    .font(.system(size: 11.5))
+                                    .font(OrbitTypography.caption)
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             }
                             Spacer()
@@ -304,7 +286,7 @@ struct AltTabView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text("Orbit always hides itself from the switcher automatically.")
-                                .font(.system(size: 11.5))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             Spacer()
                             Menu {
@@ -326,7 +308,7 @@ struct AltTabView: View {
                                 }
                             } label: {
                                 Text("+ Add app")
-                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .font(OrbitTypography.caption.weight(.semibold))
                                     .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                                     .padding(.horizontal, 11)
                                     .padding(.vertical, 5)
@@ -339,7 +321,7 @@ struct AltTabView: View {
 
                         if config.excludedBundleIdentifiers.isEmpty {
                             Text("No apps excluded.")
-                                .font(.system(size: 12))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                                 .padding(.vertical, 8)
                         } else {
@@ -362,7 +344,7 @@ struct AltTabView: View {
     private func bentoSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(OrbitTypography.caption.weight(.semibold))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 .padding(.horizontal, 4)
 
@@ -441,23 +423,23 @@ private struct AltTabLayoutPreviewCard: View {
                             }
                         }
                     }
-                    .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.82), value: activeIndex)
+                    .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .transition), value: activeIndex)
                 }
                 .frame(height: 82)
 
                 HStack {
                     VStack(alignment: .leading, spacing: 1.5) {
                         Text(title)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(OrbitTypography.body.weight(.semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                         Text(subtitle)
-                            .font(.system(size: 11))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     Spacer()
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 15))
+                            .font(.system(size: OrbitIconScale.medium))
                             .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                     }
                 }
@@ -515,7 +497,7 @@ private struct HotkeyRecorderButton: View {
                     .fill(isRecording ? OrbitColors.danger(scheme) : OrbitColors.primaryIndigo(scheme))
                     .frame(width: 6.5, height: 6.5)
                 Text(isRecording ? (feedback ?? "Press chord…") : "Record")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(OrbitTypography.caption.weight(.semibold))
                     .foregroundStyle(isRecording ? OrbitColors.primaryInk(scheme) : OrbitColors.primaryIndigo(scheme))
             }
             .padding(.horizontal, 11)
@@ -586,7 +568,7 @@ private struct FlowWrapChips: View {
             ForEach(items, id: \.self) { bid in
                 HStack(spacing: 6) {
                     Text(bid)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .lineLimit(1)
                         .truncationMode(.middle)

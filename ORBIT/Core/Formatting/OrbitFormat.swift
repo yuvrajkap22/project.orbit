@@ -13,7 +13,8 @@ public enum OrbitFormat {
 
     /// Decimal (base-10) storage formatting matching macOS Finder & Storage Settings.
     public static func diskBytes(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+        if bytes == 0 { return "0 KB" }
+        return ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
     }
 
     public static func byteRate(_ bytesPerSecond: Double) -> String {

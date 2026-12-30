@@ -4,42 +4,122 @@ import CoreGraphics
 import OrbitCore
 
 /// Applies real window snapping and custom zone layouts via public Accessibility (`AXUIElement`) APIs.
-/// Respects display visible frames, window minimum constraints, and never targets ORBIT itself.
+/// Respects display visible frames, target window's screen, strict AX matching, and never targets ORBIT itself.
 @MainActor
 enum WindowManagementService {
     @discardableResult
-    static func applySnap(_ action: WindowSnapAction, gap: CGFloat) -> Bool {
-        guard AXIsProcessTrusted(),
-              let targetApp = frontmostNonOrbitApp(),
-              let screen = screenFor(pid: targetApp.processIdentifier) ?? NSScreen.main ?? NSScreen.screens.first else {
-            return false
-        }
-        let targetFrame = WindowSnapMath.frame(for: action, in: screen.visibleFrame, gap: gap)
-        return setFocusedWindowFrame(targetFrame, for: targetApp.processIdentifier)
+    static func applySnap(
+        _ action: WindowSnapAction,
+        targetApp: NSRunningApplication?,
+        gap: CGFloat
+    ) -> WindowManagementOutcome {
+        applyNormalizedRect(action.normalizedRect, label: action.rawValue, targetApp: targetApp, gap: gap)
     }
 
     @discardableResult
-    static func applyZone(_ zone: LayoutZone, gap: CGFloat) -> Bool {
-        guard AXIsProcessTrusted(),
-              let targetApp = frontmostNonOrbitApp(),
-              let screen = screenFor(pid: targetApp.processIdentifier) ?? NSScreen.main ?? NSScreen.screens.first else {
-            return false
-        }
-        let targetFrame = WindowSnapMath.frame(for: zone, in: screen.visibleFrame, gap: gap)
-        return setFocusedWindowFrame(targetFrame, for: targetApp.processIdentifier)
+    static func applyZone(
+        _ zone: LayoutZone,
+        targetApp: NSRunningApplication?,
+        gap: CGFloat
+    ) -> WindowManagementOutcome {
+        applyNormalizedRect(zone.normalizedRect, label: zone.name, targetApp: targetApp, gap: gap)
     }
 
-    /// Assigns visible windows (frontmost first) across the layout's zones.
-    @discardableResult
-    static func applyLayout(_ layout: WindowLayoutPreset, windows: [DiscoveredWindow], gap: CGFloat) -> Int {
-        guard AXIsProcessTrusted(),
-              !layout.zones.isEmpty,
-              let screen = NSScreen.main ?? NSScreen.screens.first else {
-            return 0
+    private static func applyNormalizedRect(
+        _ normalizedRect: CGRect,
+        label: String,
+        targetApp: NSRunningApplication?,
+        gap: CGFloat
+    ) -> WindowManagementOutcome {
+        guard AXIsProcessTrusted() else {
+            return .requiresAccessibility
         }
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
-        let candidates = windows.filter { $0.descriptor.isOnScreen && $0.descriptor.pid != getpid() }
+        guard let resolvedApp = resolveTargetApp(targetApp) else {
+            return .noTargetApp
+        }
+        guard let primaryHeight = NSScreen.screens.first?.frame.height else {
+            return .noWindowsOnScreen
+        }
+        guard let axWindow = focusedOrMainAXWindow(for: resolvedApp.processIdentifier) else {
+            return .noFocusedWindow
+        }
+
+        let screens = NSScreen.screens
+        let screenFrames = screens.map(\.frame)
+        let targetScreen: NSScreen? = {
+            if let axFrame = readAXFrame(axWindow) {
+                let appKitFrame = WindowSnapMath.axToAppKit(rect: axFrame, primaryScreenHeight: primaryHeight)
+                if let idx = WindowSnapMath.bestScreenIndex(forAppKitRect: appKitFrame, screenFrames: screenFrames) {
+                    return screens[idx]
+                }
+            }
+            return NSScreen.main ?? screens.first
+        }()
+        guard let screen = targetScreen else {
+            return .noWindowsOnScreen
+        }
+
+        let appKitTarget = WindowSnapMath.frame(normalizedTopLeft: normalizedRect, in: screen.visibleFrame, gap: gap)
+        let axRect = WindowSnapMath.appKitToAX(rect: appKitTarget, primaryScreenHeight: primaryHeight)
+        let applied = applyAXRect(axRect, to: axWindow)
+        if applied {
+            WindowSnapPreviewOverlay.shared.show(targetFrame: appKitTarget, label: label)
+        }
+        return applied ? .applied(count: 1) : .unmatchedWindows(skipped: 1)
+    }
+
+    /// Assigns on-screen windows belonging to the target window's display across the layout's zones.
+    /// Never moves windows from other monitors and never falls back to an unmatched `axWindows.first`.
+    @discardableResult
+    static func applyLayout(
+        _ layout: WindowLayoutPreset,
+        targetApp: NSRunningApplication?,
+        windows: [DiscoveredWindow],
+        gap: CGFloat
+    ) -> WindowManagementOutcome {
+        guard AXIsProcessTrusted() else {
+            return .requiresAccessibility
+        }
+        guard !layout.zones.isEmpty else {
+            return .noWindowsOnScreen
+        }
+        guard let resolvedApp = resolveTargetApp(targetApp) else {
+            return .noTargetApp
+        }
+        let screens = NSScreen.screens
+        guard let primaryHeight = screens.first?.frame.height, !screens.isEmpty else {
+            return .noWindowsOnScreen
+        }
+        let screenFrames = screens.map(\.frame)
+
+        guard let targetAXWindow = focusedOrMainAXWindow(for: resolvedApp.processIdentifier),
+              let targetAXFrame = readAXFrame(targetAXWindow) else {
+            return .noFocusedWindow
+        }
+        let targetAppKitFrame = WindowSnapMath.axToAppKit(rect: targetAXFrame, primaryScreenHeight: primaryHeight)
+        guard let targetScreenIndex = WindowSnapMath.bestScreenIndex(
+            forAppKitRect: targetAppKitFrame,
+            screenFrames: screenFrames
+        ) else {
+            return .noWindowsOnScreen
+        }
+        let screen = screens[targetScreenIndex]
+
+        let descriptors = windows.map(\.descriptor)
+        let onScreenIndices = WindowSnapMath.windowsOnScreen(
+            descriptors: descriptors,
+            targetScreenIndex: targetScreenIndex,
+            screenFrames: screenFrames,
+            primaryScreenHeight: primaryHeight,
+            selfPID: getpid()
+        )
+        guard !onScreenIndices.isEmpty else {
+            return .noWindowsOnScreen
+        }
+
+        let candidates = onScreenIndices.map { windows[$0] }
         var placed = 0
+        var skipped = 0
 
         for (index, zone) in layout.zones.enumerated() {
             guard index < candidates.count else { break }
@@ -52,61 +132,53 @@ enum WindowManagementService {
             guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef) == .success,
                   let axWindows = windowsRef as? [AXUIElement],
                   let axWin = matchAXWindow(for: win, in: axWindows) else {
+                skipped += 1
                 continue
             }
 
             if applyAXRect(axRect, to: axWin) {
                 placed += 1
+            } else {
+                skipped += 1
             }
         }
-        return placed
+        if placed == 0 && skipped > 0 {
+            return .unmatchedWindows(skipped: skipped)
+        }
+        return .applied(count: placed)
     }
 
-    private static func frontmostNonOrbitApp() -> NSRunningApplication? {
+    private static func resolveTargetApp(_ preferred: NSRunningApplication?) -> NSRunningApplication? {
         let selfPID = getpid()
         if let front = NSWorkspace.shared.frontmostApplication,
            front.activationPolicy == .regular,
+           !front.isTerminated,
            front.processIdentifier != selfPID {
             return front
         }
-        return NSWorkspace.shared.runningApplications.first {
-            $0.activationPolicy == .regular && !$0.isTerminated && !$0.isHidden && $0.processIdentifier != selfPID
+        if let preferred,
+           preferred.activationPolicy == .regular,
+           !preferred.isTerminated,
+           preferred.processIdentifier != selfPID {
+            return preferred
         }
+        return nil
     }
 
-    private static func screenFor(pid: pid_t) -> NSScreen? {
+    /// Reads the focused window first, falling back to `kAXMainWindowAttribute` only (never `kAXWindowsAttribute.first`).
+    private static func focusedOrMainAXWindow(for pid: pid_t) -> AXUIElement? {
         let appElement = AXUIElementCreateApplication(pid)
         var focusedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedRef) == .success,
-              let focused = focusedRef else {
-            return nil
+        if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &focusedRef) == .success,
+           let focused = focusedRef {
+            return (focused as! AXUIElement)
         }
-        let axWin = focused as! AXUIElement
-        guard let axFrame = readAXFrame(axWin),
-              let primaryHeight = NSScreen.screens.first?.frame.height else {
-            return nil
+        var mainRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(appElement, kAXMainWindowAttribute as CFString, &mainRef) == .success,
+           let main = mainRef {
+            return (main as! AXUIElement)
         }
-        let appKitMidY = primaryHeight - axFrame.midY
-        let point = NSPoint(x: axFrame.midX, y: appKitMidY)
-        return NSScreen.screens.first { NSMouseInRect(point, $0.frame, false) }
-    }
-
-    private static func setFocusedWindowFrame(_ appKitRect: CGRect, for pid: pid_t) -> Bool {
-        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return false }
-        let axRect = WindowSnapMath.appKitToAX(rect: appKitRect, primaryScreenHeight: primaryHeight)
-
-        let appElement = AXUIElementCreateApplication(pid)
-        var windowRef: CFTypeRef?
-        if AXUIElementCopyAttributeValue(appElement, kAXFocusedWindowAttribute as CFString, &windowRef) != .success {
-            var windowsRef: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef) == .success,
-                  let first = (windowsRef as? [AXUIElement])?.first else {
-                return false
-            }
-            windowRef = first
-        }
-        guard let target = windowRef else { return false }
-        return applyAXRect(axRect, to: target as! AXUIElement)
+        return nil
     }
 
     private static func applyAXRect(_ axRect: CGRect, to axWindow: AXUIElement) -> Bool {
@@ -124,30 +196,24 @@ enum WindowManagementService {
     }
 
     private static func matchAXWindow(for target: SwitchableWindowDescriptor, in axWindows: [AXUIElement]) -> AXUIElement? {
-        if target.hasDistinctTitle {
-            for candidate in axWindows {
-                var titleRef: CFTypeRef?
-                if AXUIElementCopyAttributeValue(candidate, kAXTitleAttribute as CFString, &titleRef) == .success,
-                   (titleRef as? String) == target.rawTitle {
-                    return candidate
-                }
+        let titles: [String?] = axWindows.map { candidate in
+            var titleRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(candidate, kAXTitleAttribute as CFString, &titleRef) == .success else {
+                return nil
             }
+            return titleRef as? String
         }
-        var best: AXUIElement?
-        var bestDist = CGFloat.greatestFiniteMagnitude
-        for candidate in axWindows {
-            if let rect = readAXFrame(candidate) {
-                let d = abs(rect.origin.x - target.bounds.origin.x)
-                    + abs(rect.origin.y - target.bounds.origin.y)
-                    + abs(rect.width - target.bounds.width)
-                    + abs(rect.height - target.bounds.height)
-                if d < bestDist {
-                    bestDist = d
-                    best = candidate
-                }
-            }
+        let bounds: [CGRect?] = axWindows.map { readAXFrame($0) }
+        guard let idx = WindowSnapMath.matchWindowIndex(
+            targetTitle: target.rawTitle,
+            hasDistinctTitle: target.hasDistinctTitle,
+            targetBounds: target.bounds,
+            candidateTitles: titles,
+            candidateBounds: bounds
+        ) else {
+            return nil
         }
-        return bestDist < 24 ? best : axWindows.first
+        return axWindows[idx]
     }
 
     private static func readAXFrame(_ element: AXUIElement) -> CGRect? {

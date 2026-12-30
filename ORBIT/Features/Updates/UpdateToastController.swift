@@ -9,10 +9,17 @@ private final class UpdateToastPanel: NSPanel {
 
 /// Presents the non-activating floating update banner top-right right beneath the macOS menu bar.
 @MainActor
-final class UpdateToastController {
+final class UpdateToastController: NSObject, NSWindowDelegate {
     private var panel: UpdateToastPanel?
     private var releaseNotesWindow: NSWindow?
     private var autoDismissTask: Task<Void, Never>?
+    var onReleaseNotesWillClose: (() -> Void)?
+
+    func windowWillClose(_ notification: Notification) {
+        if let closed = notification.object as? NSWindow, closed == releaseNotesWindow {
+            onReleaseNotesWillClose?()
+        }
+    }
 
     func present(
         notice: OrbitUpdateNotice,
@@ -116,16 +123,22 @@ final class UpdateToastController {
             headline: notice.headline,
             highlights: notice.highlights
         )
-        showReleaseNotes(notes: notes, downloadURL: {
-            if case .updateAvailable(let url) = notice.kind { return url }
-            return nil
-        }())
+        let downloadURL: URL?
+        let sha256: String?
+        if case let .updateAvailable(url, digest) = notice.kind {
+            downloadURL = url
+            sha256 = digest
+        } else {
+            downloadURL = nil
+            sha256 = nil
+        }
+        showReleaseNotes(notes: notes, downloadURL: downloadURL, sha256: sha256)
     }
 
-    func showReleaseNotes(notes: OrbitReleaseNotes, downloadURL: URL? = nil) {
+    func showReleaseNotes(notes: OrbitReleaseNotes, downloadURL: URL? = nil, sha256: String? = nil) {
         if let existing = releaseNotesWindow {
             existing.contentView = NSHostingView(
-                rootView: ReleaseNotesView(notes: notes, downloadURL: downloadURL) { [weak existing] in
+                rootView: ReleaseNotesView(notes: notes, downloadURL: downloadURL, sha256: sha256) { [weak existing] in
                     existing?.close()
                 }
             )
@@ -143,8 +156,9 @@ final class UpdateToastController {
         window.title = "Release Notes"
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.contentView = NSHostingView(
-            rootView: ReleaseNotesView(notes: notes, downloadURL: downloadURL) { [weak window] in
+            rootView: ReleaseNotesView(notes: notes, downloadURL: downloadURL, sha256: sha256) { [weak window] in
                 window?.close()
             }
         )

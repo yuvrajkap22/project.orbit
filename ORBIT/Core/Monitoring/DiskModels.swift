@@ -68,6 +68,7 @@ public struct DiskItemRecord: Equatable, Identifiable, Sendable {
     public let sizeBytes: UInt64
     public let category: DiskCategory
     public let isDirectory: Bool
+    public let isPartialSize: Bool
     public let modifiedAt: Date?
 
     public init(
@@ -76,6 +77,7 @@ public struct DiskItemRecord: Equatable, Identifiable, Sendable {
         sizeBytes: UInt64,
         category: DiskCategory,
         isDirectory: Bool,
+        isPartialSize: Bool = false,
         modifiedAt: Date?
     ) {
         self.id = "\(category.rawValue):\(path)"
@@ -84,6 +86,7 @@ public struct DiskItemRecord: Equatable, Identifiable, Sendable {
         self.sizeBytes = sizeBytes
         self.category = category
         self.isDirectory = isDirectory
+        self.isPartialSize = isPartialSize
         self.modifiedAt = modifiedAt
     }
 }
@@ -93,11 +96,13 @@ public struct DiskCategorySummary: Equatable, Identifiable, Sendable {
     public let category: DiskCategory
     public let totalBytes: UInt64
     public let itemCount: Int
+    public let isPartial: Bool
 
-    public init(category: DiskCategory, totalBytes: UInt64, itemCount: Int) {
+    public init(category: DiskCategory, totalBytes: UInt64, itemCount: Int, isPartial: Bool = false) {
         self.category = category
         self.totalBytes = totalBytes
         self.itemCount = itemCount
+        self.isPartial = isPartial
     }
 }
 
@@ -118,6 +123,13 @@ public struct DiskScanResult: Equatable, Sendable {
     public let categorySummaries: [DiskCategorySummary]
     public let items: [DiskItemRecord]
     public let skippedRestrictedCount: Int
+
+    /// Sum of primary categories excluding `.largeFiles` so files are never counted twice.
+    public var uniqueTotalBytes: UInt64 {
+        categorySummaries
+            .filter { $0.category != .largeFiles }
+            .reduce(UInt64(0)) { $0 &+ $1.totalBytes }
+    }
     public let completedAt: Date
 
     public init(

@@ -64,13 +64,16 @@ public struct MenuBarConfiguration: Equatable, Codable, Sendable {
     public var showDecimals: Bool
     /// Explicit user switch matching OneMenu-style choice: hide all inline stats (icon only) vs show live values.
     public var showInlineStats: Bool
+    /// Controls whether the numeric percentage is shown next to the battery symbol in the menu bar.
+    public var showBatteryPercentage: Bool
 
     public static let `default` = MenuBarConfiguration(
         orderedWidgets: MenuBarWidgetKind.allCases,
         enabledWidgets: [.cpu, .memory],
         format: .compact,
         showDecimals: false,
-        showInlineStats: true
+        showInlineStats: true,
+        showBatteryPercentage: true
     )
 
     public init(
@@ -78,13 +81,15 @@ public struct MenuBarConfiguration: Equatable, Codable, Sendable {
         enabledWidgets: Set<MenuBarWidgetKind>,
         format: MenuBarDisplayFormat,
         showDecimals: Bool,
-        showInlineStats: Bool = true
+        showInlineStats: Bool = true,
+        showBatteryPercentage: Bool = true
     ) {
         self.orderedWidgets = orderedWidgets
         self.enabledWidgets = enabledWidgets
         self.format = format
         self.showDecimals = showDecimals
         self.showInlineStats = showInlineStats
+        self.showBatteryPercentage = showBatteryPercentage
     }
 
     public var activeOrderedWidgets: [MenuBarWidgetKind] {
@@ -122,13 +127,14 @@ public struct MenuBarConfiguration: Equatable, Codable, Sendable {
               let data = string.data(using: .utf8) else {
             return .default
         }
-        // Handle older persisted configs that predate `showInlineStats`.
+        // Handle older persisted configs that predate `showInlineStats` / `showBatteryPercentage`.
         struct LegacyConfig: Decodable {
             let orderedWidgets: [MenuBarWidgetKind]
             let enabledWidgets: Set<MenuBarWidgetKind>
             let format: MenuBarDisplayFormat
             let showDecimals: Bool
             let showInlineStats: Bool?
+            let showBatteryPercentage: Bool?
         }
         guard let decoded = try? JSONDecoder().decode(LegacyConfig.self, from: data) else {
             return .default
@@ -142,7 +148,8 @@ public struct MenuBarConfiguration: Equatable, Codable, Sendable {
             enabledWidgets: decoded.enabledWidgets,
             format: decoded.format,
             showDecimals: decoded.showDecimals,
-            showInlineStats: decoded.showInlineStats ?? (decoded.format != .iconOnly)
+            showInlineStats: decoded.showInlineStats ?? (decoded.format != .iconOnly),
+            showBatteryPercentage: decoded.showBatteryPercentage ?? true
         )
     }
 }

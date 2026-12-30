@@ -43,12 +43,12 @@ struct BentoStatusDot: View {
                 .padding(.top, subtitle == nil ? 0 : 4)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(OrbitTypography.caption.weight(.medium))
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .lineLimit(1)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
                 }
@@ -95,13 +95,13 @@ struct BentoRingGauge: View {
             }
             VStack(spacing: 1) {
                 Text(valueText)
-                    .font(.system(size: size >= 70 ? 15 : 13, weight: .semibold, design: .monospaced))
+                    .font(size >= 70 ? OrbitTypography.section.monospaced() : OrbitTypography.mono.weight(.semibold))
                     .foregroundStyle(isMuted ? OrbitColors.secondaryInk(scheme) : OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Text(caption)
-                    .font(.system(size: 9, weight: .medium))
+                    .font(OrbitTypography.caption.weight(.medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
             }
@@ -128,11 +128,11 @@ struct BentoUtilizationBar: View {
         VStack(spacing: 6) {
             HStack {
                 Text(label)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(OrbitTypography.caption.weight(.medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 Spacer()
                 Text(valueText)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced).monospacedDigit())
+                    .font(OrbitTypography.mono.weight(.semibold).monospacedDigit())
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
             }
             GeometryReader { proxy in
@@ -162,9 +162,9 @@ struct BentoActionButton: View {
             HStack(spacing: 6) {
                 if fullWidth { Spacer(minLength: 0) }
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(OrbitTypography.caption.weight(.medium))
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: OrbitIconScale.small, weight: .bold))
                 if fullWidth { Spacer(minLength: 0) }
             }
             .foregroundStyle(OrbitColors.primaryInk(scheme))
@@ -185,7 +185,7 @@ struct BentoPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.86 : 1.0)
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: configuration.isPressed)
     }
 }
 

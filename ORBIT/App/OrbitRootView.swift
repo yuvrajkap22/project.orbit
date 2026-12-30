@@ -77,7 +77,7 @@ struct OrbitRootView: View {
         }
         .tint(OrbitColors.primaryIndigo(scheme))
         .preferredColorScheme(appearanceMode.preferredColorScheme)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: appearanceMode)
+        .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .transition), value: appearanceMode)
         .orbitMotionScope()
         .onChange(of: globalQuery) { _, value in
             let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,7 +97,7 @@ struct OrbitRootView: View {
                     HStack(spacing: 8) {
                         OrbitMark(size: 28, style: .appBadge)
                         Text("Orbit")
-                            .font(.system(size: 15, weight: .bold, design: .rounded))
+                            .font(OrbitTypography.section.weight(.bold))
                             .tracking(-0.2)
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                     }
@@ -126,11 +126,11 @@ struct OrbitRootView: View {
             // Center: Real working live Search Pill
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 TextField("Search apps, PIDs, or windows", text: $globalQuery)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12.5))
+                    .font(OrbitTypography.body)
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .focused($searchFocused)
                     .onSubmit {
@@ -148,7 +148,7 @@ struct OrbitRootView: View {
                         showSearchPopover = false
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 12.5))
+                            .font(.system(size: OrbitIconScale.regular))
                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     }
                     .buttonStyle(.plain)
@@ -194,7 +194,7 @@ struct OrbitRootView: View {
                     cycleAppearance()
                 } label: {
                     Image(systemName: appearanceIcon)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(.system(size: OrbitIconScale.regular, weight: .medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .frame(width: 32, height: 32)
                         .background(OrbitColors.cardSurface(scheme), in: Circle())
@@ -210,7 +210,7 @@ struct OrbitRootView: View {
                 } label: {
                     ZStack(alignment: .topTrailing) {
                         Image(systemName: "bell")
-                            .font(.system(size: 13.5, weight: .medium))
+                            .font(.system(size: OrbitIconScale.regular, weight: .medium))
                             .foregroundStyle(showAlertsPopover ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
                             .frame(width: 32, height: 32)
                             .background(showAlertsPopover ? OrbitColors.inkPill(scheme) : OrbitColors.cardSurface(scheme), in: Circle())
@@ -286,7 +286,7 @@ struct OrbitRootView: View {
                 showInfoPopover.toggle()
             } label: {
                 Image(systemName: "info")
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                     .foregroundStyle(showInfoPopover ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
                     .frame(width: 32, height: 32)
                     .background(showInfoPopover ? OrbitColors.inkPill(scheme) : OrbitColors.cardSurface(scheme), in: Circle())
@@ -355,7 +355,7 @@ struct OrbitRootView: View {
             }
         }
         if reduceMotion { apply() }
-        else { withAnimation(.easeInOut(duration: 0.24), apply) }
+        else { withAnimation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .transition), apply) }
     }
 
     private func dismissSearch() {
@@ -416,7 +416,7 @@ private struct GlobalSearchPopoverView: View {
         VStack(alignment: .leading, spacing: 10) {
             if matchedApps.isEmpty && matchedWindows.isEmpty && matchedProcesses.isEmpty {
                 Text("No apps, windows, or processes match “\(query)”.")
-                    .font(.system(size: 12))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .padding(8)
             } else {
@@ -430,9 +430,9 @@ private struct GlobalSearchPopoverView: View {
                                 } else {
                                     Image(systemName: "app.dashed").frame(width: 18, height: 18)
                                 }
-                                Text(app.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                                Text(app.name).font(OrbitTypography.body.weight(.medium)).lineLimit(1)
                                 Spacer()
-                                Text("Switch").font(.system(size: 10.5)).foregroundStyle(OrbitColors.primaryIndigo(scheme))
+                                Text("Switch").font(OrbitTypography.caption).foregroundStyle(OrbitColors.primaryIndigo(scheme))
                             }
                             .padding(.horizontal, 8).padding(.vertical, 5)
                             .contentShape(Rectangle())
@@ -445,10 +445,10 @@ private struct GlobalSearchPopoverView: View {
                     ForEach(matchedWindows) { win in
                         Button { onSelectWindow(win) } label: {
                             HStack(spacing: 8) {
-                                Image(systemName: "macwindow").font(.system(size: 12)).frame(width: 18)
+                                Image(systemName: "macwindow").font(.system(size: OrbitIconScale.regular)).frame(width: 18)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(win.descriptor.displayTitle).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                    Text(win.descriptor.appName).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(win.descriptor.displayTitle).font(OrbitTypography.caption.weight(.medium)).lineLimit(1)
+                                    Text(win.descriptor.appName).font(OrbitTypography.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
                             }
@@ -463,11 +463,11 @@ private struct GlobalSearchPopoverView: View {
                     ForEach(matchedProcesses) { proc in
                         Button(action: onOpenMonitor) {
                             HStack(spacing: 8) {
-                                Image(systemName: "gearshape.2").font(.system(size: 11.5)).frame(width: 18)
-                                Text(proc.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                                Image(systemName: "gearshape.2").font(.system(size: OrbitIconScale.small)).frame(width: 18)
+                                Text(proc.name).font(OrbitTypography.caption.weight(.medium)).lineLimit(1)
                                 Spacer()
                                 Text("PID \(proc.id)")
-                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .font(OrbitTypography.mono)
                                     .foregroundStyle(.secondary)
                             }
                             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -484,7 +484,7 @@ private struct GlobalSearchPopoverView: View {
 
     private func sectionLabel(_ title: String) -> some View {
         Text(title.uppercased())
-            .font(.system(size: 10, weight: .semibold))
+            .font(OrbitTypography.caption.weight(.semibold))
             .tracking(0.8)
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
             .padding(.horizontal, 8)
@@ -505,10 +505,10 @@ private struct TopNavPillButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .font(OrbitTypography.body.weight(active ? .semibold : .medium))
                     .symbolVariant(active ? .fill : .none)
                 Text(label)
-                    .font(.system(size: 12.5, weight: active ? .semibold : .medium))
+                    .font(OrbitTypography.body.weight(active ? .semibold : .medium))
                     .lineLimit(1)
             }
             .foregroundStyle(
@@ -544,7 +544,7 @@ private struct RailIconButtonView: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 14, weight: active ? .semibold : .medium))
+                .font(OrbitTypography.section.weight(active ? .semibold : .medium))
                 .symbolVariant(active ? .fill : .none)
                 .foregroundStyle(
                     active
@@ -579,7 +579,7 @@ private struct SystemAlertsPopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("System status")
-                .font(.system(size: 13, weight: .semibold))
+                .font(OrbitTypography.body.weight(.semibold))
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
 
             Divider()
@@ -620,9 +620,9 @@ private struct SystemAlertsPopover: View {
     private func statusRow(_ label: String, value: String, color: Color) -> some View {
         HStack {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(label).font(.system(size: 12)).foregroundStyle(OrbitColors.primaryInk(scheme))
+            Text(label).font(OrbitTypography.caption).foregroundStyle(OrbitColors.primaryInk(scheme))
             Spacer()
-            Text(value).font(.system(size: 11.5, weight: .medium, design: .monospaced)).monospacedDigit().foregroundStyle(OrbitColors.secondaryInk(scheme))
+            Text(value).font(OrbitTypography.mono).monospacedDigit().foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
     }
 }
@@ -640,11 +640,11 @@ private struct SystemInfoPopover: View {
                 OrbitMark(size: 28, style: .appBadge)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Orbit v\(hostInfo.appVersion)")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(OrbitTypography.body.weight(.bold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                     Text("Build \(hostInfo.buildNumber) · \(tier.rawValue.capitalized)")
-                        .font(.system(size: 11))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .monospacedDigit()
                 }
@@ -673,9 +673,9 @@ private struct SystemInfoPopover: View {
 
     private func infoRow(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label).font(.system(size: 11.5)).foregroundStyle(OrbitColors.secondaryInk(scheme))
+            Text(label).font(OrbitTypography.caption).foregroundStyle(OrbitColors.secondaryInk(scheme))
             Spacer()
-            Text(value).font(.system(size: 11.5, weight: .medium, design: .monospaced)).foregroundStyle(OrbitColors.primaryInk(scheme)).monospacedDigit()
+            Text(value).font(OrbitTypography.mono).foregroundStyle(OrbitColors.primaryInk(scheme)).monospacedDigit()
         }
     }
 }

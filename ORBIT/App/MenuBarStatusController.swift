@@ -28,6 +28,9 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
     private var stripView: OrbitMenuBarStripView?
     private var activeSegmentID: String?
+    private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
+    private var localKeyMonitor: Any?
     private var cancellables: Set<AnyCancellable> = []
 
     private lazy var popover: NSPopover = {
@@ -59,6 +62,7 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
     }
 
     func closePopover() {
+        removeDismissMonitors()
         if popover.isShown {
             popover.performClose(nil)
         }
@@ -69,10 +73,88 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
 
     // MARK: - NSPopoverDelegate
 
+    func popoverWillShow(_ notification: Notification) {
+        configurePopoverWindowForFullscreen()
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        configurePopoverWindowForFullscreen()
+        installDismissMonitors()
+    }
+
     func popoverDidClose(_ notification: Notification) {
+        removeDismissMonitors()
         model.isMenuBarPopoverVisible = false
         activeSegmentID = nil
         stripView?.setActiveSegment(nil)
+    }
+
+    /// Ensures the popover appears over macOS fullscreen Spaces without breaking transient dismissal.
+    private func configurePopoverWindowForFullscreen() {
+        guard let window = popover.contentViewController?.view.window else { return }
+        window.collectionBehavior.formUnion([.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle])
+    }
+
+    private func installDismissMonitors() {
+        removeDismissMonitors()
+
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                self?.dismissIfClickOutside()
+            }
+        }
+
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self, self.popover.isShown else { return event }
+            if self.isPointInsidePopoverOrStatusItem(NSEvent.mouseLocation) {
+                return event
+            }
+            self.closePopover()
+            return event
+        }
+
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
+            guard let self, self.popover.isShown else { return event }
+            if event.keyCode == 53 { // Escape
+                self.closePopover()
+                return nil
+            }
+            return event
+        }
+    }
+
+    private func removeDismissMonitors() {
+        if let monitor = globalMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMouseMonitor = nil
+        }
+        if let monitor = localMouseMonitor {
+            NSEvent.removeMonitor(monitor)
+            localMouseMonitor = nil
+        }
+        if let monitor = localKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            localKeyMonitor = nil
+        }
+    }
+
+    private func isPointInsidePopoverOrStatusItem(_ screenPoint: NSPoint) -> Bool {
+        if let popWindow = popover.contentViewController?.view.window,
+           popWindow.frame.contains(screenPoint) {
+            return true
+        }
+        if let statusWindow = statusItem?.button?.window,
+           statusWindow.frame.contains(screenPoint) {
+            return true
+        }
+        return false
+    }
+
+    private func dismissIfClickOutside() {
+        guard popover.isShown else { return }
+        if !isPointInsidePopoverOrStatusItem(NSEvent.mouseLocation) {
+            closePopover()
+        }
     }
 
     // MARK: - Setup
@@ -139,12 +221,16 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
 
         for widget in activeWidgets {
             guard let entry = model.menuBarEntry(for: widget) else { continue }
+            let reservedText = reservedValueTemplate(for: widget, valueText: entry.valueText)
             segments.append(
                 OrbitMenuBarStripView.Segment(
                     id: widget.rawValue,
                     symbolName: entry.symbolName,
                     valueText: entry.valueText,
-                    accessibilityLabel: "Orbit \(widget.displayName) \(entry.valueText)"
+                    reservedValueText: reservedText,
+                    accessibilityLabel: entry.valueText.isEmpty
+                        ? "Orbit \(widget.displayName)"
+                        : "Orbit \(widget.displayName) \(entry.valueText)"
                 )
             )
         }
@@ -156,6 +242,7 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
                     id: "orbit.icon",
                     symbolName: nil,
                     valueText: "",
+                    reservedValueText: "",
                     accessibilityLabel: "Orbit"
                 )
             ]
@@ -214,7 +301,31 @@ final class MenuBarStatusController: NSObject, NSPopoverDelegate {
 
         guard let anchorView = stripView else { return }
         popover.show(relativeTo: rect, of: anchorView, preferredEdge: .minY)
+        configurePopoverWindowForFullscreen()
+        installDismissMonitors()
         popover.contentViewController?.view.window?.makeKey()
+    }
+
+    /// Reserves a stable monospaced width so metrics never shift between 1, 2, and 3 digits.
+    private func reservedValueTemplate(for widget: MenuBarWidgetKind, valueText: String) -> String {
+        guard !valueText.isEmpty else { return "" }
+        let decimals = model.menuBarConfig.showDecimals
+        let expanded = model.menuBarConfig.format == .expanded
+        switch widget {
+        case .cpu:
+            let pct = decimals ? "100.0%" : "100%"
+            return expanded ? "CPU \(pct)" : pct
+        case .memory:
+            let pct = decimals ? "100.0%" : "100%"
+            return expanded ? "MEM \(pct)" : pct
+        case .gpu:
+            let pct = decimals ? "100.0%" : "100%"
+            return expanded ? "GPU \(pct)" : pct
+        case .battery, .storage:
+            return "100%"
+        case .networkDown, .networkUp:
+            return expanded ? "99.9M/s" : "99.9M"
+        }
     }
 
     private func availablePopoverTabFallback() -> MenuBarPopoverTab {
@@ -246,7 +357,15 @@ private final class OrbitMenuBarStripView: NSView {
         let id: String
         let symbolName: String?
         let valueText: String
+        let reservedValueText: String
         let accessibilityLabel: String
+    }
+
+    private struct SymbolMetrics {
+        let size: NSSize
+        let padL: CGFloat
+        let padR: CGFloat
+        var inkWidth: CGFloat { max(0, size.width - padL - padR) }
     }
 
     private let onSegmentClick: (String, NSRect, Bool) -> Void
@@ -258,11 +377,14 @@ private final class OrbitMenuBarStripView: NSView {
     private var lastBarHeight: CGFloat = 0
     private var lastTotalWidth: CGFloat = 0
     private var tintedImageCache: [String: NSImage] = [:]
+    private var symbolMetricsCache: [String: SymbolMetrics] = [:]
     private var lastCacheIsDark: Bool?
 
-    private let horizontalOuterPadding: CGFloat = 5
-    private let segmentInnerPadding: CGFloat = 5
-    private let segmentGap: CGFloat = 2
+    // macOS already wraps NSStatusBarButton in 8pt left/right window padding,
+    // so keep Orbit's outer padding minimal to avoid excess trailing space after Battery.
+    private let horizontalOuterPadding: CGFloat = 0
+    private let segmentInnerPadding: CGFloat = 2.5
+    private let segmentGap: CGFloat = 6
     private let iconTextGap: CGFloat = 3.5
 
     init(onSegmentClick: @escaping (String, NSRect, Bool) -> Void) {
@@ -305,12 +427,12 @@ private final class OrbitMenuBarStripView: NSView {
             if seg.id == "orbit.icon" {
                 contentWidth = OrbitMenuBarIcon.templateImage.size.width
             } else {
-                let symbolW = seg.symbolName.flatMap {
-                    NSImage(systemSymbolName: $0, accessibilityDescription: nil)?
-                        .withSymbolConfiguration(symbolConfig)?.size.width
-                } ?? 0
-                let textW = ceil(NSAttributedString(string: seg.valueText, attributes: textAttributes).size().width)
-                contentWidth = symbolW + (symbolW > 0 && !seg.valueText.isEmpty ? iconTextGap : 0) + textW
+                let inkW = seg.symbolName.map { metrics(for: $0, config: symbolConfig).inkWidth } ?? 0
+                let slotText = seg.reservedValueText.isEmpty ? seg.valueText : seg.reservedValueText
+                let textW = slotText.isEmpty
+                    ? 0
+                    : ceil(NSAttributedString(string: slotText, attributes: textAttributes).size().width)
+                contentWidth = inkW + (inkW > 0 && textW > 0 ? iconTextGap : 0) + textW
             }
 
             let segW = contentWidth + segmentInnerPadding * 2
@@ -365,10 +487,16 @@ private final class OrbitMenuBarStripView: NSView {
                 if let name = seg.symbolName,
                    let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
                        .withSymbolConfiguration(symbolConfig) {
-                    let sSize = symbol.size
-                    let drawRect = NSRect(x: x, y: (height - sSize.height) / 2, width: sSize.width, height: sSize.height)
+                    let symMetrics = metrics(for: name, config: symbolConfig)
+                    // Align the symbol's visible ink left edge to `x` so CPU, RAM, and Battery share the exact same icon-to-number gap.
+                    let drawRect = NSRect(
+                        x: x - symMetrics.padL,
+                        y: (height - symMetrics.size.height) / 2,
+                        width: symMetrics.size.width,
+                        height: symMetrics.size.height
+                    )
                     drawTinted(symbol, key: name, in: drawRect, isDark: isDark, color: inkColor)
-                    x += sSize.width + iconTextGap
+                    x += symMetrics.inkWidth + (seg.valueText.isEmpty ? 0 : iconTextGap)
                 }
                 if !seg.valueText.isEmpty {
                     let attr = NSAttributedString(string: seg.valueText, attributes: textAttributes)
@@ -415,8 +543,56 @@ private final class OrbitMenuBarStripView: NSView {
         trackingArea = area
     }
 
+    /// Measures real leading/trailing transparent padding inside an SF Symbol bitmap (cached once per symbol).
+    private func metrics(for symbolName: String, config: NSImage.SymbolConfiguration) -> SymbolMetrics {
+        if let cached = symbolMetricsCache[symbolName] {
+            return cached
+        }
+        guard let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) else {
+            return SymbolMetrics(size: .zero, padL: 0, padR: 0)
+        }
+        let size = image.size
+        var padL: CGFloat = 0
+        var padR: CGFloat = 0
+        if let tiff = image.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           rep.pixelsWide > 0, rep.pixelsHigh > 0, size.width > 0 {
+            let w = rep.pixelsWide
+            let h = rep.pixelsHigh
+            var minX = w
+            var maxX = -1
+            for y in 0..<h {
+                for x in 0..<w {
+                    if let alpha = rep.colorAt(x: x, y: y)?.alphaComponent, alpha > 0.05 {
+                        if x < minX { minX = x }
+                        if x > maxX { maxX = x }
+                    }
+                }
+            }
+            if minX <= maxX {
+                let scale = CGFloat(w) / size.width
+                padL = CGFloat(minX) / scale
+                padR = CGFloat(w - 1 - maxX) / scale
+            }
+        }
+        let result = SymbolMetrics(size: size, padL: padL, padR: padR)
+        symbolMetricsCache[symbolName] = result
+        return result
+    }
+
+    private func viewPoint(for event: NSEvent) -> NSPoint {
+        // On macOS 26/27 out-of-process menu bars, `event.locationInWindow` can be synthesized at the
+        // window's exact center. Convert global `NSEvent.mouseLocation` through the status item window instead.
+        if let window {
+            let winPoint = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+            return convert(winPoint, from: nil)
+        }
+        return convert(event.locationInWindow, from: nil)
+    }
+
     override func mouseMoved(with event: NSEvent) {
-        let pt = convert(event.locationInWindow, from: nil)
+        let pt = viewPoint(for: event)
         let hit = segmentAt(pt)?.id
         if hoveredID != hit {
             hoveredID = hit
@@ -432,23 +608,26 @@ private final class OrbitMenuBarStripView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        let pt = convert(event.locationInWindow, from: nil)
+        let pt = viewPoint(for: event)
         guard let seg = segmentAt(pt), let rect = segmentRects[seg.id] else { return }
         onSegmentClick(seg.id, rect, false)
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        let pt = convert(event.locationInWindow, from: nil)
+        let pt = viewPoint(for: event)
         guard let seg = segmentAt(pt), let rect = segmentRects[seg.id] else { return }
         onSegmentClick(seg.id, rect, true)
     }
 
+    /// Deliberately returns `nil` on a miss (never falls back silently to the first item).
     private func segmentAt(_ point: NSPoint) -> Segment? {
+        guard point.y >= -10 && point.y <= bounds.height + 10 else { return nil }
         for seg in segments {
-            if let rect = segmentRects[seg.id], rect.contains(point) {
+            if let rect = segmentRects[seg.id],
+               point.x >= rect.minX && point.x <= rect.maxX {
                 return seg
             }
         }
-        return segments.first
+        return nil
     }
 }

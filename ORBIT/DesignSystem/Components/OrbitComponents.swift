@@ -62,10 +62,67 @@ struct OrbitPopoverSurface<Content: View>: View {
     }
 }
 
-/// Clean native macOS pane header — no uppercase eyebrow kicker.
-/// Displays the page title and concise metadata subtitle with balanced vertical spacing.
-struct OrbitSectionHeader: View {
+/// Uniform page header used on every main Orbit screen for identical title position, padding, and alignment.
+struct OrbitPageHeader<Trailing: View>: View {
     @Environment(\.colorScheme) private var scheme
+    let title: String
+    let subtitle: String
+    let badgeTitle: String?
+    let badgeTint: Color?
+    let badgeInk: Color?
+    @ViewBuilder let trailing: Trailing
+
+    init(
+        title: String,
+        subtitle: String,
+        badgeTitle: String? = nil,
+        badgeTint: Color? = nil,
+        badgeInk: Color? = nil,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.badgeTitle = badgeTitle
+        self.badgeTint = badgeTint
+        self.badgeInk = badgeInk
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 10) {
+                    Text(title)
+                        .font(OrbitTypography.pageTitle)
+                        .tracking(-0.35)
+                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                        .lineLimit(1)
+                    if let badgeTitle, !badgeTitle.isEmpty {
+                        Text(badgeTitle)
+                            .font(OrbitTypography.captionMedium)
+                            .foregroundStyle(badgeInk ?? OrbitColors.onLimeInk)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(badgeTint ?? OrbitColors.lime(scheme), in: Capsule())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                Text(subtitle)
+                    .font(OrbitTypography.subheadline)
+                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.bottom, 2)
+    }
+}
+
+/// Clean native macOS pane header — delegates to `OrbitPageHeader`.
+struct OrbitSectionHeader: View {
     let eyebrow: String
     let title: String
     let detail: String
@@ -77,17 +134,7 @@ struct OrbitSectionHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .font(OrbitTypography.pageTitle)
-                .tracking(-0.35)
-                .foregroundStyle(OrbitColors.primaryInk(scheme))
-            Text(detail)
-                .font(OrbitTypography.subheadline)
-                .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
+        OrbitPageHeader(title: title, subtitle: detail)
     }
 }
 
@@ -101,10 +148,10 @@ struct OrbitPill: View {
         HStack(spacing: OrbitTheme.Icon.compactGap) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(.system(size: OrbitIconScale.small, weight: .semibold))
             }
             Text(title)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .lineLimit(1)
         }
         .foregroundStyle(tint)
@@ -161,7 +208,7 @@ private struct OrbitPrimaryButtonBody: View {
             return 1.0
         }()
         configuration.label
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(OrbitTypography.body.weight(.semibold))
             .labelStyle(.titleAndIcon)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -169,7 +216,7 @@ private struct OrbitPrimaryButtonBody: View {
             .background(OrbitColors.primaryIndigo(scheme), in: Capsule())
             .opacity(opacity)
             .onHover { isHovering = $0 }
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: opacity)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: opacity)
     }
 }
 
@@ -188,7 +235,7 @@ private struct OrbitSecondaryButtonBody: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: 12.5, weight: .medium))
+            .font(OrbitTypography.body.weight(.medium))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .foregroundStyle(isHovering && isEnabled ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
@@ -201,7 +248,7 @@ private struct OrbitSecondaryButtonBody: View {
             }
             .opacity(isEnabled ? (configuration.isPressed ? 0.84 : 1.0) : 0.45)
             .onHover { isHovering = $0 }
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: isHovering)
     }
 }
 
@@ -222,7 +269,7 @@ private struct OrbitDestructiveButtonBody: View {
         let danger = OrbitColors.danger(scheme)
         let active = isHovering || configuration.isPressed
         configuration.label
-            .font(.system(size: 12.5, weight: .semibold))
+            .font(OrbitTypography.body.weight(.semibold))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .foregroundStyle(active && isEnabled ? Color.white : danger)
@@ -232,7 +279,7 @@ private struct OrbitDestructiveButtonBody: View {
             }
             .opacity(isEnabled ? 1.0 : 0.45)
             .onHover { isHovering = $0 }
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: active)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: active)
     }
 }
 
@@ -241,7 +288,7 @@ struct OrbitGhostButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium))
+            .font(OrbitTypography.caption.weight(.medium))
             .padding(.horizontal, 8)
             .padding(.vertical, 4.5)
             .foregroundStyle(OrbitColors.secondaryInk(scheme))
@@ -287,7 +334,7 @@ struct OrbitGroupedSection<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(OrbitTypography.body.weight(.semibold))
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)

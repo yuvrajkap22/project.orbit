@@ -53,12 +53,10 @@ struct SystemMonitorView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.comfortable) {
-                HStack(alignment: .center) {
-                    OrbitSectionHeader(
-                        title: "System Monitor",
-                        detail: "\(model.hostInfo.chipName) · \(model.hostInfo.topologySummary) · one shared local sample"
-                    )
-                    Spacer()
+                OrbitPageHeader(
+                    title: "System Monitor",
+                    subtitle: "\(model.hostInfo.chipName) · \(model.hostInfo.topologySummary) · one shared local sample"
+                ) {
                     Button { model.refresh(forceProcessScan: true) } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
@@ -198,7 +196,7 @@ struct SystemMonitorView: View {
                                 .font(OrbitTypography.cardTitle)
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                             MemoryRow("Physical", OrbitFormat.memoryBytes(memory.physicalBytes))
-                            MemoryRow("Memory used (Activity Monitor)", OrbitFormat.memoryBytes(memory.usedBytes), emphasis: true)
+                            MemoryRow("Memory used", OrbitFormat.memoryBytes(memory.usedBytes), emphasis: true)
                             MemoryRow("App memory", OrbitFormat.memoryBytes(memory.appMemoryBytes))
                             MemoryRow("Wired memory", OrbitFormat.memoryBytes(memory.wiredBytes))
                             MemoryRow("Compressed", OrbitFormat.memoryBytes(memory.compressedBytes))
@@ -269,7 +267,7 @@ struct SystemMonitorView: View {
         return VStack(spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: OrbitIconScale.small, weight: .medium))
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 Text(label)
                     .font(OrbitTypography.caption)
@@ -277,7 +275,7 @@ struct SystemMonitorView: View {
                     .lineLimit(1)
             }
             Text(OrbitFormat.temperature(value))
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(OrbitTypography.section)
                 .foregroundStyle(value == nil ? OrbitColors.tertiaryInk(scheme) : tint)
                 .monospacedDigit()
         }

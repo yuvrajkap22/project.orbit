@@ -1,4 +1,33 @@
 import SwiftUI
+import OrbitCore
+
+/// Single shared animation resolver respecting macOS Reduce Motion,
+/// the in-app motion preference, and the Fast / Regular / Off speed setting.
+enum OrbitMotion {
+    enum Kind {
+        case quick
+        case transition
+        case switcherGlide
+    }
+
+    static func resolve(
+        systemReduceMotion: Bool,
+        preferenceRaw: String = OrbitMotionPreference.system.rawValue,
+        speedRaw: String = OrbitAnimationSpeed.regular.rawValue,
+        kind: Kind = .quick
+    ) -> Animation? {
+        let speedScale = OrbitAnimationSpeed.from(storedValue: speedRaw).durationScale
+        let reduced = systemReduceMotion
+            || OrbitMotionPreference.from(storedValue: preferenceRaw) == .reduced
+            || speedScale == 0
+        guard !reduced else { return nil }
+        let baseDuration: Double = switch kind {
+        case .quick, .switcherGlide: 0.15
+        case .transition: 0.24
+        }
+        return .timingCurve(0.22, 1, 0.36, 1, duration: max(0.08, baseDuration * speedScale))
+    }
+}
 
 /// Unified design-system namespace combining spacing, radii, shadows, animations, and
 /// convenience accessors that keep existing call sites clean and consistent.

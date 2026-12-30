@@ -10,18 +10,33 @@ struct OverviewView: View {
 
     private var snapshot: SystemSnapshot { model.snapshot }
 
-    private var cpuSeries: [(index: Int, value: Double)] {
+    private var cpuSeries: [OrbitChartPoint] {
+        let raw: [OrbitChartPoint]
         if model.storedHistory.count >= 2 {
-            return Array(model.storedHistory.suffix(24).enumerated()).map { ($0.offset, $0.element.cpuTotal * 100) }
+            raw = Array(model.storedHistory.suffix(24).enumerated()).map {
+                OrbitChartPoint(id: $0.offset, timestamp: $0.element.timestamp, value: $0.element.cpuTotal * 100, peak: $0.element.cpuTotalPeak.map { $0 * 100 })
+            }
+        } else {
+            raw = Array(model.history.points.suffix(24).enumerated()).map {
+                OrbitChartPoint(id: $0.offset, timestamp: $0.element.timestamp, value: $0.element.cpuTotal * 100)
+            }
         }
-        return Array(model.history.points.suffix(24).enumerated()).map { ($0.offset, $0.element.cpuTotal * 100) }
+        return OrbitChartPoint.withGapSegments(raw)
     }
 
-    private var ramSeries: [(index: Int, value: Double)] {
+    private var ramSeries: [OrbitChartPoint] {
+        let raw: [OrbitChartPoint]
         if model.storedHistory.count >= 2 {
-            return Array(model.storedHistory.suffix(24).enumerated()).map { ($0.offset, $0.element.memoryUtilization * 100) }
+            raw = Array(model.storedHistory.suffix(24).enumerated()).map {
+                let phys = Double(max($0.element.memoryPhysicalBytes, 1))
+                return OrbitChartPoint(id: $0.offset, timestamp: $0.element.timestamp, value: $0.element.memoryUtilization * 100, peak: $0.element.memoryUsedPeakBytes.map { min(Double($0) / phys, 1) * 100 })
+            }
+        } else {
+            raw = Array(model.history.points.suffix(24).enumerated()).map {
+                OrbitChartPoint(id: $0.offset, timestamp: $0.element.timestamp, value: $0.element.memoryUtilization * 100)
+            }
         }
-        return Array(model.history.points.suffix(24).enumerated()).map { ($0.offset, $0.element.memoryUtilization * 100) }
+        return OrbitChartPoint.withGapSegments(raw)
     }
 
     private var peakCPU: Int {
@@ -62,33 +77,30 @@ struct OverviewView: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                // Page Title Row (matches Stitch OrbitBentoApp.html)
-                HStack(alignment: .center, spacing: 12) {
-                    Text("Device performance")
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
-                        .tracking(-0.5)
-                        .foregroundStyle(OrbitColors.primaryInk(scheme))
-
-                    Spacer()
-
+                OrbitPageHeader(
+                    title: "Device performance",
+                    subtitle: "\(model.hostInfo.chipName) · live local telemetry"
+                ) {
                     HStack(spacing: 8) {
                         Button {
                             model.refresh(forceProcessScan: true)
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                 Text("Refresh")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(OrbitTypography.subheadline)
+                                    .fontWeight(.medium)
                                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                             }
                             .padding(.horizontal, 13)
-                            .padding(.vertical, 7.5)
+                            .padding(.vertical, 8)
                             .background(OrbitColors.cardSurface(scheme), in: Capsule())
                             .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
                         }
                         .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
+                        .accessibilityLabel("Refresh metrics")
 
                         Menu {
                             Button("Live · 1s") {
@@ -106,20 +118,23 @@ struct OverviewView: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "clock")
-                                    .font(.system(size: 12, weight: .medium))
+                                    .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                 Text("Live · \(Int(monitoringInterval))s")
-                                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                                    .font(OrbitTypography.subheadline)
+                                    .fontWeight(.medium)
+                                    .monospacedDigit()
                                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                             }
                             .padding(.horizontal, 13)
-                            .padding(.vertical, 7.5)
+                            .padding(.vertical, 8)
                             .background(OrbitColors.cardSurface(scheme), in: Capsule())
                             .overlay { Capsule().stroke(OrbitColors.hairline(scheme), lineWidth: 1) }
                         }
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
+                        .accessibilityLabel("Sampling interval, currently \(Int(monitoringInterval)) seconds")
                     }
                 }
 
@@ -143,6 +158,9 @@ struct OverviewView: View {
                 }
             }
             .padding(.bottom, 12)
+        .onAppear {
+            model.refreshWindows()
+        }
         }
     }
 
@@ -155,10 +173,10 @@ struct OverviewView: View {
                 HStack {
                     HStack(spacing: 8) {
                         Image(systemName: "laptopcomputer")
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: OrbitIconScale.medium, weight: .medium))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         Text(model.hostInfo.chipName)
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(OrbitTypography.section)
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                             .lineLimit(1)
                     }
@@ -167,7 +185,7 @@ struct OverviewView: View {
                         model.selectedSection = .settings
                     } label: {
                         Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 13.5, weight: .medium))
+                            .font(.system(size: OrbitIconScale.regular, weight: .medium))
                             .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                             .frame(width: 34, height: 34)
                             .background(OrbitColors.primaryTint(scheme), in: Circle())
@@ -183,19 +201,19 @@ struct OverviewView: View {
                         Image(systemName: snapshot.battery.hasInternalBattery
                               ? (snapshot.battery.chargingState == .charging ? "battery.100percent.bolt" : "battery.75percent")
                               : "powerplug.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(OrbitTypography.section)
                             .foregroundStyle(OrbitColors.onLimeInk)
                             .frame(width: 40, height: 40)
                             .background(OrbitColors.warning(scheme), in: Circle())
 
                         VStack(alignment: .leading, spacing: 1) {
                             Text(snapshot.battery.chargeFraction.map { OrbitFormat.percent($0) } ?? "AC")
-                                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                .font(OrbitTypography.display.weight(.semibold))
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                                 .monospacedDigit()
                                 .lineLimit(1)
                             Text("Battery")
-                                .font(.system(size: 11.5))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         }
                     }
@@ -203,7 +221,7 @@ struct OverviewView: View {
 
                     HStack(spacing: 10) {
                         Image(systemName: "cpu")
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.system(size: OrbitIconScale.medium, weight: .medium))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .frame(width: 40, height: 40)
                             .background(OrbitColors.subtleWell(scheme), in: Circle())
@@ -211,12 +229,12 @@ struct OverviewView: View {
 
                         VStack(alignment: .leading, spacing: 1) {
                             Text(snapshot.isWarm ? OrbitFormat.percent(snapshot.cpu.total) : "…")
-                                .font(.system(size: 24, weight: .semibold, design: .rounded))
+                                .font(OrbitTypography.display.weight(.semibold))
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                                 .monospacedDigit()
                                 .lineLimit(1)
                             Text("CPU load")
-                                .font(.system(size: 11.5))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         }
                     }
@@ -250,7 +268,7 @@ struct OverviewView: View {
                     }
 
                     Text("\(model.hostInfo.physicalCoreCount)-core · \(OrbitFormat.memoryBytes(snapshot.memory.physicalBytes)) Unified · \(OrbitFormat.diskBytes(snapshot.diskVolume.totalBytes))")
-                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -264,7 +282,7 @@ struct OverviewView: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
                         Image(systemName: "bolt.fill")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                             .frame(width: 34, height: 34)
                             .background(OrbitColors.cardSurface(scheme), in: Circle())
@@ -272,11 +290,13 @@ struct OverviewView: View {
 
                         VStack(alignment: .leading, spacing: 1) {
                             Text(snapshot.memory.pressure == .normal ? "Nominal" : "\(snapshot.memory.pressure.rawValue) pressure")
-                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .font(OrbitTypography.body.weight(.semibold))
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                                 .lineLimit(1)
                             Text("\(OrbitFormat.count(model.applications.count, singular: "app")) · \(OrbitFormat.count(model.discoveredWindows.count, singular: "window")) indexed")
-                                .font(.system(size: 11.5))
+                                .font(OrbitTypography.caption)
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                 .monospacedDigit()
                         }
@@ -284,7 +304,7 @@ struct OverviewView: View {
                         Spacer()
 
                         Text(pressureBadge.title)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(OrbitTypography.caption.weight(.semibold))
                             .foregroundStyle(pressureBadge.fg)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
@@ -303,9 +323,9 @@ struct OverviewView: View {
                         } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: model.keepAwake.activeDuration == .off ? "cup.and.saucer" : "bolt.fill")
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                                 Text(model.keepAwake.activeDuration == .off ? "Keep Awake (1h)" : "Awake · \(OrbitFormat.countdown(model.keepAwake.remainingSeconds))")
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(OrbitTypography.body.weight(.semibold))
                                     .monospacedDigit()
                             }
                             .foregroundStyle(model.keepAwake.activeDuration == .off ? OrbitColors.primaryInk(scheme) : .white)
@@ -345,10 +365,10 @@ struct OverviewView: View {
                 HStack {
                     HStack(spacing: 8) {
                         Image(systemName: "chart.bar.xaxis")
-                            .font(.system(size: 14.5, weight: .medium))
+                            .font(.system(size: OrbitIconScale.medium, weight: .medium))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         Text("System indicators")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(OrbitTypography.section)
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                     }
                     Spacer()
@@ -356,7 +376,7 @@ struct OverviewView: View {
                         model.refresh(forceProcessScan: true)
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                             .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                             .frame(width: 34, height: 34)
                             .background(OrbitColors.primaryTint(scheme), in: Circle())
@@ -378,11 +398,11 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Memory pressure")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(OrbitTypography.caption.weight(.semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                         Spacer()
                         Text("\(OrbitFormat.percent(snapshot.memory.utilization)) used")
-                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .font(OrbitTypography.mono)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             .monospacedDigit()
                     }
@@ -395,20 +415,20 @@ struct OverviewView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Top processes")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(OrbitTypography.caption.weight(.semibold))
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                         Spacer()
                         Button("View all") {
                             model.selectedSection = .systemMonitor
                         }
                         .buttonStyle(.plain)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(OrbitTypography.caption.weight(.medium))
                         .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                     }
 
                     if model.processes.isEmpty {
                         Text("Sampling accessible processes…")
-                            .font(.system(size: 11.5))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                             .padding(.vertical, 6)
                     } else {
@@ -418,16 +438,16 @@ struct OverviewView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     Text(proc.name)
-                                        .font(.system(size: 12, weight: .medium))
+                                        .font(OrbitTypography.caption.weight(.medium))
                                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                                         .lineLimit(1)
                                     Spacer(minLength: 6)
                                     Text(OrbitFormat.memoryBytes(proc.memoryBytes))
-                                        .font(.system(size: 11, design: .monospaced))
+                                        .font(OrbitTypography.mono)
                                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                                         .monospacedDigit()
                                     Text(String(format: "%.1f%%", proc.cpuPercent))
-                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .font(OrbitTypography.mono.weight(.semibold))
                                         .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                                         .monospacedDigit()
                                         .frame(width: 48, alignment: .trailing)
@@ -451,19 +471,19 @@ struct OverviewView: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .font(OrbitTypography.section)
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Text(label)
-                    .font(.system(size: 11))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .lineLimit(1)
             }
             Spacer(minLength: 2)
             Image(systemName: icon)
-                .font(.system(size: 14))
+                .font(.system(size: OrbitIconScale.regular))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
         .padding(.horizontal, 12)
@@ -479,8 +499,8 @@ struct OverviewView: View {
         return GeometryReader { proxy in
             let w = max(1, proxy.size.width - 8)
             HStack(spacing: 4) {
-                Capsule().fill(OrbitColors.lime(scheme)).frame(width: w * appFrac)
-                Capsule().fill(OrbitColors.periwinkle(scheme)).frame(width: w * otherFrac)
+                Capsule().fill(OrbitColors.ram(scheme)).frame(width: w * appFrac)
+                Capsule().fill(OrbitColors.cpu(scheme)).frame(width: w * otherFrac)
                 Capsule().fill(OrbitColors.surfaceMuted(scheme)).frame(width: w * freeFrac)
             }
         }
@@ -495,10 +515,10 @@ struct OverviewView: View {
                 HStack {
                     HStack(spacing: 8) {
                         Image(systemName: "internaldrive")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: OrbitIconScale.regular, weight: .medium))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         Text("Storage")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(OrbitTypography.section)
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                     }
                     Spacer()
@@ -506,42 +526,46 @@ struct OverviewView: View {
                         model.selectedSection = .storage
                     } label: {
                         Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                             .foregroundStyle(OrbitColors.primaryIndigo(scheme))
                             .frame(width: 32, height: 32)
                             .background(OrbitColors.primaryTint(scheme), in: Circle())
                     }
                     .buttonStyle(BentoPressStyle(reduceMotion: reduceMotion))
                     .help("Open Disk Analyzer")
+                    .accessibilityLabel("Open Disk Analyzer")
                 }
 
                 HStack(alignment: .firstTextBaseline) {
                     Text(snapshot.diskVolume.totalBytes > 0 ? OrbitFormat.diskBytes(snapshot.diskVolume.availableBytes) : "—")
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .font(OrbitTypography.display.weight(.semibold))
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                         .monospacedDigit()
                     Text("free")
-                        .font(.system(size: 12.5))
+                        .font(OrbitTypography.body)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Spacer()
                     Text(snapshot.diskVolume.totalBytes > 0 ? "\(OrbitFormat.percent(snapshot.diskVolume.utilization)) used" : "")
-                        .font(.system(size: 11.5))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .monospacedDigit()
                 }
 
-                // 12-pill real storage capacity bar
-                let filledBars = Int((min(max(snapshot.diskVolume.utilization, 0), 1) * 12).rounded())
-                let barHeights: [CGFloat] = [18, 22, 26, 30, 24, 20, 23, 27, 19, 24, 16, 20]
-                HStack(alignment: .bottom, spacing: 5) {
-                    ForEach(0..<12, id: \.self) { index in
+                // Single proportional storage capacity bar (equal height, zero clipping)
+                GeometryReader { proxy in
+                    let util = min(max(snapshot.diskVolume.utilization, 0), 1)
+                    ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(index < filledBars ? OrbitColors.periwinkle(scheme) : OrbitColors.surfaceMuted(scheme))
-                            .frame(maxWidth: .infinity)
-                            .frame(height: barHeights[index])
+                            .fill(OrbitColors.surfaceMuted(scheme))
+                        Capsule()
+                            .fill(util >= 0.90 ? OrbitColors.danger(scheme) : OrbitColors.cpu(scheme))
+                            .frame(width: max(util > 0 ? 10 : 0, proxy.size.width * util))
                     }
                 }
-                .frame(height: 32)
+                .frame(height: 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Storage used")
+                .accessibilityValue(snapshot.diskVolume.totalBytes > 0 ? OrbitFormat.percent(snapshot.diskVolume.utilization) : "Unavailable")
             }
         }
     }
@@ -552,22 +576,22 @@ struct OverviewView: View {
                 HStack {
                     HStack(spacing: 8) {
                         Image(systemName: "waveform.path.ecg")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: OrbitIconScale.regular, weight: .medium))
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         Text("CPU & RAM")
-                            .font(.system(size: 16, weight: .semibold, design: .rounded))
+                            .font(OrbitTypography.section)
                             .foregroundStyle(OrbitColors.primaryInk(scheme))
                     }
                     Spacer()
                     HStack(spacing: 10) {
-                        legendItem("CPU %", color: OrbitColors.periwinkle(scheme))
-                        legendItem("RAM %", color: OrbitColors.lime(scheme))
+                        legendItem("CPU %", color: OrbitColors.cpu(scheme))
+                        legendItem("RAM %", color: OrbitColors.ram(scheme))
                     }
                 }
 
                 if cpuSeries.count >= 2 {
                     Text("\(peakCPU)% peak")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(OrbitTypography.mono)
                         .foregroundStyle(OrbitColors.onInkPill(scheme))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -575,34 +599,62 @@ struct OverviewView: View {
                         .monospacedDigit()
 
                     Chart {
-                        ForEach(cpuSeries, id: \.index) { pt in
+                        ForEach(cpuSeries) { pt in
+                            let xDate = pt.timestamp ?? Date(timeIntervalSince1970: Double(pt.id))
                             LineMark(
-                                x: .value("Sample", pt.index),
+                                x: .value("Time", xDate),
                                 y: .value("Percent", pt.value),
-                                series: .value("Metric", "CPU")
+                                series: .value("Metric", "CPU-\(pt.segment)")
                             )
-                            .interpolationMethod(.catmullRom)
-                            .foregroundStyle(OrbitColors.periwinkle(scheme))
-                            .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(OrbitColors.cpu(scheme))
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                         }
-                        ForEach(ramSeries, id: \.index) { pt in
+                        ForEach(ramSeries) { pt in
+                            let xDate = pt.timestamp ?? Date(timeIntervalSince1970: Double(pt.id))
                             LineMark(
-                                x: .value("Sample", pt.index),
+                                x: .value("Time", xDate),
                                 y: .value("Percent", pt.value),
-                                series: .value("Metric", "RAM")
+                                series: .value("Metric", "RAM-\(pt.segment)")
                             )
-                            .interpolationMethod(.catmullRom)
-                            .foregroundStyle(OrbitColors.lime(scheme))
-                            .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round, dash: [5, 4]))
+                            .interpolationMethod(.monotone)
+                            .foregroundStyle(OrbitColors.ram(scheme))
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [5, 4]))
                         }
                     }
                     .chartYScale(domain: 0...100)
-                    .chartXAxis(.hidden)
-                    .chartYAxis(.hidden)
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                            AxisValueLabel(collisionResolution: .greedy) {
+                                if let ts = value.as(Date.self) {
+                                    Text(ts, format: .dateTime.hour().minute())
+                                        .font(OrbitTypography.caption)
+                                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                                        .monospacedDigit()
+                                        .fixedSize()
+                                }
+                            }
+                        }
+                    }
+                    .chartYAxis {
+                        AxisMarks(position: .leading, values: [0, 50, 100]) { value in
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                .foregroundStyle(OrbitColors.chartGrid(scheme))
+                            AxisValueLabel {
+                                if let pct = value.as(Int.self) {
+                                    Text("\(pct)%")
+                                        .font(OrbitTypography.caption)
+                                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                                        .monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                    .padding(.trailing, 18)
                     .frame(height: 80)
                 } else {
                     Text("Collecting live CPU & RAM samples…")
-                        .font(.system(size: 11.5))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                         .frame(height: 92, alignment: .center)
                         .frame(maxWidth: .infinity)
@@ -620,52 +672,74 @@ struct OverviewView: View {
                     HStack {
                         HStack(spacing: 8) {
                             Image(systemName: "arrow.up.arrow.down")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(.system(size: OrbitIconScale.regular, weight: .medium))
                                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
                             Text("Network I/O")
-                                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                                .font(OrbitTypography.section)
                                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                         }
                         Spacer()
                         HStack(spacing: 10) {
-                            legendItem("Down", color: OrbitColors.periwinkle(scheme))
-                            legendItem("Up", color: OrbitColors.lime(scheme))
+                            legendItem("Down", color: OrbitColors.download(scheme))
+                            legendItem("Up", color: OrbitColors.upload(scheme))
                         }
                     }
 
                     HStack(spacing: 12) {
                         Text(snapshot.network.isWarm ? "↓ \(OrbitFormat.compactRate(snapshot.network.downloadBytesPerSecond))/s" : "↓ —")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .font(OrbitTypography.mono)
                             .monospacedDigit()
-                            .foregroundStyle(OrbitColors.primaryInk(scheme))
+                            .foregroundStyle(OrbitColors.download(scheme))
                         Text(snapshot.network.isWarm ? "↑ \(OrbitFormat.compactRate(snapshot.network.uploadBytesPerSecond))/s" : "↑ —")
-                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .font(OrbitTypography.mono)
                             .monospacedDigit()
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            .foregroundStyle(OrbitColors.upload(scheme))
                         Spacer()
                     }
 
                     if !networkBuckets.isEmpty {
                         let maxVal = max(1.0, networkBuckets.map { max($0.down, $0.up) }.max() ?? 1.0)
-                        HStack(alignment: .bottom, spacing: 10) {
-                            ForEach(networkBuckets, id: \.id) { bucket in
-                                let downH = max(10, (bucket.down / maxVal) * 44)
-                                let upH = max(8, (bucket.up / maxVal) * 28)
-                                VStack(spacing: 3) {
-                                    Capsule()
-                                        .fill(OrbitColors.periwinkle(scheme))
-                                        .frame(width: 18, height: downH)
-                                    Capsule()
-                                        .fill(OrbitColors.lime(scheme))
-                                        .frame(width: 18, height: upH)
-                                }
-                                .frame(maxWidth: .infinity)
+                        let peakDown = max(
+                            snapshot.network.isWarm ? snapshot.network.downloadBytesPerSecond : 0,
+                            model.storedHistory.compactMap { $0.networkDownPeakBps ?? $0.networkDownBps }.max() ?? 0
+                        )
+                        let peakUp = max(
+                            snapshot.network.isWarm ? snapshot.network.uploadBytesPerSecond : 0,
+                            model.storedHistory.compactMap { $0.networkUpPeakBps ?? $0.networkUpBps }.max() ?? 0
+                        )
+                        VStack(alignment: .trailing, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text("\(model.selectedHistoryRange.displayName) peak")
+                                    .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                                Text("↓ \(OrbitFormat.compactRate(peakDown))/s")
+                                    .foregroundStyle(OrbitColors.download(scheme))
+                                Text("↑ \(OrbitFormat.compactRate(peakUp))/s")
+                                    .foregroundStyle(OrbitColors.upload(scheme))
                             }
+                            .font(OrbitTypography.caption)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            HStack(alignment: .bottom, spacing: 10) {
+                                ForEach(networkBuckets, id: \.id) { bucket in
+                                    let downH = max(6, (bucket.down / maxVal) * 40)
+                                    let upH = max(4, (bucket.up / maxVal) * 24)
+                                    VStack(spacing: 3) {
+                                        Capsule()
+                                            .fill(OrbitColors.download(scheme))
+                                            .frame(width: 18, height: downH)
+                                        Capsule()
+                                            .fill(OrbitColors.upload(scheme))
+                                            .frame(width: 18, height: upH)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                            }
+                            .frame(height: 68, alignment: .bottom)
                         }
-                        .frame(height: 80, alignment: .bottom)
                     } else {
                         Text("Collecting live network throughput…")
-                            .font(.system(size: 11.5))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                             .frame(height: 80, alignment: .center)
                             .frame(maxWidth: .infinity)
@@ -695,7 +769,7 @@ struct OverviewView: View {
                 .fill(color)
                 .frame(width: 8, height: 8)
             Text(title)
-                .font(.system(size: 11, weight: .medium))
+                .font(OrbitTypography.caption.weight(.medium))
                 .foregroundStyle(OrbitColors.secondaryInk(scheme))
         }
     }

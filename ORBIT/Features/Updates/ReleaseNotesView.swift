@@ -8,7 +8,9 @@ struct ReleaseNotesView: View {
 
     let notes: OrbitReleaseNotes
     var downloadURL: URL? = nil
+    var sha256: String? = nil
     let onClose: () -> Void
+    @State private var copiedChecksum = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,15 +18,15 @@ struct ReleaseNotesView: View {
                 OrbitMark(size: 48, style: .appBadge)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Orbit v\(notes.version)")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .font(OrbitTypography.metric.weight(.bold))
                     HStack(spacing: 6) {
                         Text(notes.headline)
-                            .font(.system(size: 12.5))
+                            .font(OrbitTypography.body)
                             .foregroundStyle(.secondary)
                     }
                     if !notes.dateLabel.isEmpty {
                         Text(notes.dateLabel)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(OrbitTypography.mono)
                             .monospacedDigit()
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
@@ -57,6 +59,40 @@ struct ReleaseNotesView: View {
                                 .foregroundStyle(.primary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+
+                    if let sha256, !sha256.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("SHA-256 checksum (checks for corrupted or mismatched downloads)")
+                                .font(OrbitTypography.captionMedium)
+                                .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            HStack(spacing: 8) {
+                                Text(sha256)
+                                    .font(OrbitTypography.mono)
+                                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .textSelection(.enabled)
+                                Spacer()
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(sha256, forType: .string)
+                                    copiedChecksum = true
+                                } label: {
+                                    Label(copiedChecksum ? "Copied" : "Copy", systemImage: copiedChecksum ? "checkmark" : "doc.on.doc")
+                                        .font(OrbitTypography.captionMedium)
+                                }
+                                .buttonStyle(OrbitSecondaryButtonStyle())
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: OrbitTheme.Radius.chip, style: .continuous))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: OrbitTheme.Radius.chip, style: .continuous)
+                                    .strokeBorder(OrbitColors.hairline(scheme), lineWidth: 1)
+                            }
+                        }
+                        .padding(.top, 8)
                     }
                 }
                 .padding(24)

@@ -22,17 +22,21 @@ struct SettingsView: View {
     }
 
     private var tabAnimation: Animation? {
-        guard !reduceMotion else { return nil }
-        return .timingCurve(0.23, 1, 0.32, 1, duration: max(0.09, 0.16 * speedScale))
+        OrbitMotion.resolve(
+            systemReduceMotion: systemReduceMotion,
+            preferenceRaw: motionPreference,
+            speedRaw: animationSpeedRaw,
+            kind: .quick
+        )
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(selection.pageTitle)
-                    .font(OrbitTypography.pageTitle)
-                    .tracking(-0.35)
-                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                OrbitPageHeader(
+                    title: selection.pageTitle,
+                    subtitle: "Local preferences for Orbit on this Mac."
+                )
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
@@ -44,7 +48,7 @@ struct SettingsView: View {
                                 }
                             } label: {
                                 Text(category.shortLabel)
-                                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                    .font(OrbitTypography.caption.weight(isSelected ? .semibold : .medium))
                                     .foregroundStyle(isSelected ? OrbitColors.onInkPill(scheme) : OrbitColors.secondaryInk(scheme))
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 6)
@@ -92,6 +96,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
     case monitoring
     case menuBar
     case windowSwitcher
+    case windowSnapping
     case shortcuts
     case privacy
     case license
@@ -106,6 +111,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .monitoring: "Monitoring"
         case .menuBar: "Menu Bar"
         case .windowSwitcher: "⌥ Tab"
+        case .windowSnapping: "Window Snapping"
         case .shortcuts: "Shortcuts"
         case .privacy: "Privacy"
         case .license: "License"
@@ -120,6 +126,7 @@ private enum SettingsCategory: String, CaseIterable, Identifiable {
         case .monitoring: "System Monitoring"
         case .menuBar: "Menu Bar"
         case .windowSwitcher: "⌥ Tab Switcher"
+        case .windowSnapping: "Window Snapping"
         case .shortcuts: "Keyboard Shortcuts"
         case .privacy: "Privacy & Permissions"
         case .license: "Orbit Pro"
@@ -151,6 +158,7 @@ private struct SettingsDetail: View {
             case .monitoring: monitoringControls
             case .menuBar: menuBarControls
             case .windowSwitcher: switcherControls
+            case .windowSnapping: windowSnappingControls
             case .shortcuts: shortcutsControls
             case .privacy: privacyControls
             case .license: licenseControls
@@ -275,7 +283,7 @@ private struct SettingsDetail: View {
                         }
                     }
                     Text("System follows macOS automatically. Light and Dark use intentionally tuned neutral surfaces rather than naive inversions.")
-                        .font(.system(size: 11.5))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                 }
                 .padding(16)
@@ -339,7 +347,7 @@ private struct SettingsDetail: View {
                 }
                 OrbitRowDivider()
                 Text("Choosing a longer update frequency period improves energy usage on your Mac. Shared sampling updates Overview, System Monitor, live charts, SQLite history, and the menu bar from one collector.")
-                    .font(.system(size: 12))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -433,6 +441,33 @@ private struct SettingsDetail: View {
                     .toggleStyle(.switch)
                     .disabled(!model.menuBarConfig.showInlineStats || model.menuBarConfig.format == .iconOnly)
                 }
+                OrbitRowDivider()
+                OrbitSettingsRow(
+                    title: "Show battery percentage",
+                    subtitle: "Turn off to display only the battery icon in the menu bar.",
+                    symbol: "battery.100percent",
+                    symbolTint: OrbitColors.primaryIndigo(scheme)
+                ) {
+                    Toggle(
+                        "Show battery percentage",
+                        isOn: Binding(
+                            get: { model.menuBarConfig.showBatteryPercentage },
+                            set: { value in
+                                var updated = model.menuBarConfig
+                                updated.showBatteryPercentage = value
+                                model.updateMenuBarConfig(updated)
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .tint(OrbitColors.primaryIndigo(scheme))
+                    .disabled(
+                        !model.menuBarConfig.showInlineStats
+                            || model.menuBarConfig.format == .iconOnly
+                            || !model.menuBarConfig.enabledWidgets.contains(.battery)
+                    )
+                }
             }
 
             OrbitGroupedSection("Widgets & Order") {
@@ -445,7 +480,7 @@ private struct SettingsDetail: View {
                                 updated.moveWidget(at: index, offset: -1)
                                 model.updateMenuBarConfig(updated)
                             } label: {
-                                Image(systemName: "chevron.up").font(.system(size: 11, weight: .semibold))
+                                Image(systemName: "chevron.up").font(.system(size: OrbitIconScale.small, weight: .semibold))
                             }
                             .buttonStyle(.borderless)
                             .disabled(index == 0)
@@ -455,7 +490,7 @@ private struct SettingsDetail: View {
                                 updated.moveWidget(at: index, offset: 1)
                                 model.updateMenuBarConfig(updated)
                             } label: {
-                                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+                                Image(systemName: "chevron.down").font(.system(size: OrbitIconScale.small, weight: .semibold))
                             }
                             .buttonStyle(.borderless)
                             .disabled(index == model.menuBarConfig.orderedWidgets.count - 1)
@@ -479,7 +514,7 @@ private struct SettingsDetail: View {
                 OrbitRowDivider()
                 HStack(spacing: 10) {
                     Text("Live preview")
-                        .font(.system(size: 12))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     Spacer()
                     Image(nsImage: OrbitMenuBarRenderer.renderStatusImage(entries: model.menuBarEntries))
@@ -522,126 +557,6 @@ private struct SettingsDetail: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                     }
-                }
-                OrbitRowDivider()
-                OrbitSettingsRow(
-                    title: "Enable window management & snapping",
-                    subtitle: "Uses macOS Accessibility to snap the active window or apply saved layouts."
-                ) {
-                    Toggle(
-                        "Enable window management",
-                        isOn: Binding(
-                            get: { model.windowMgmtConfig.enabled },
-                            set: { enabled in
-                                var updated = model.windowMgmtConfig
-                                updated.enabled = enabled
-                                model.updateWindowManagementConfig(updated)
-                            }
-                        )
-                    )
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                }
-                if model.windowMgmtConfig.enabled {
-                    OrbitRowDivider()
-                    OrbitSettingsRow(title: "Window gap") {
-                        OrbitPillMenu("\(Int(model.windowMgmtConfig.windowGapPoints)) pt") {
-                            ForEach([0.0, 4.0, 8.0, 12.0, 16.0], id: \.self) { gap in
-                                Button("\(Int(gap)) pt") {
-                                    var updated = model.windowMgmtConfig
-                                    updated.windowGapPoints = gap
-                                    model.updateWindowManagementConfig(updated)
-                                }
-                            }
-                        }
-                    }
-                    OrbitRowDivider()
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Quick snap active window")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], spacing: 8) {
-                            ForEach(WindowSnapAction.allCases) { action in
-                                Button {
-                                    model.snapFrontmostWindow(action)
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: action.symbol)
-                                            .font(.system(size: 11))
-                                        Text(action.rawValue)
-                                            .font(.system(size: 11, weight: .medium))
-                                            .lineLimit(1)
-                                    }
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 6)
-                                    .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .padding(16)
-                    OrbitRowDivider()
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            HStack(spacing: 6) {
-                                Text("Saved & preset layouts")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
-                                if !model.isFeatureAvailable(.customLayouts) {
-                                    OrbitPill(title: "Pro · Soon", tint: OrbitColors.primaryIndigo(scheme))
-                                }
-                            }
-                            Spacer()
-                            Button("+ Save 2-Col Copy") {
-                                var updated = model.windowMgmtConfig
-                                let idx = updated.customLayouts.count + 1
-                                updated.addCustomLayout(
-                                    name: "Custom Layout \(idx)",
-                                    zones: [
-                                        LayoutZone(name: "Primary", x: 0, y: 0, width: 0.62, height: 1),
-                                        LayoutZone(name: "Side", x: 0.62, y: 0, width: 0.38, height: 1)
-                                    ]
-                                )
-                                model.updateWindowManagementConfig(updated)
-                            }
-                            .buttonStyle(OrbitGhostButtonStyle())
-                        }
-                        ForEach(model.windowMgmtConfig.allLayouts) { layout in
-                            HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(layout.name)
-                                        .font(.system(size: 12.5, weight: .medium))
-                                        .foregroundStyle(OrbitColors.primaryInk(scheme))
-                                    Text("\(OrbitFormat.count(layout.zones.count, singular: "zone"))\(layout.isBuiltIn ? " · Preset" : " · Custom")")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
-                                }
-                                Spacer()
-                                if !layout.isBuiltIn {
-                                    Button(role: .destructive) {
-                                        var updated = model.windowMgmtConfig
-                                        updated.deleteCustomLayout(id: layout.id)
-                                        model.updateWindowManagementConfig(updated)
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .font(.system(size: 11.5))
-                                            .foregroundStyle(OrbitColors.danger(scheme))
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .help("Delete custom layout")
-                                }
-                                Button("Apply") {
-                                    model.applyWindowLayout(layout)
-                                }
-                                .buttonStyle(OrbitSecondaryButtonStyle())
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        }
-                    }
-                    .padding(16)
                 }
                 OrbitRowDivider()
                 OrbitSettingsRow(title: "Global shortcut") {
@@ -825,11 +740,11 @@ private struct SettingsDetail: View {
             OrbitGroupedSection {
                 HStack {
                     Text("Ignored apps")
-                        .font(.system(size: 13.5))
+                        .font(OrbitTypography.body)
                         .foregroundStyle(OrbitColors.primaryInk(scheme))
                     Spacer()
                     Image(systemName: "questionmark.circle")
-                        .font(.system(size: 13))
+                        .font(.system(size: OrbitIconScale.regular))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .help("Excluded apps are hidden from the window switcher.")
                 }
@@ -840,7 +755,7 @@ private struct SettingsDetail: View {
 
                 if model.switcherConfig.excludedBundleIdentifiers.isEmpty {
                     Text("No apps excluded.")
-                        .font(.system(size: 12))
+                        .font(OrbitTypography.caption)
                         .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                         .frame(maxWidth: .infinity, minHeight: 56)
                 } else {
@@ -884,7 +799,7 @@ private struct SettingsDetail: View {
                         }
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                             .frame(width: 28, height: 24)
                     }
                     .menuStyle(.borderlessButton)
@@ -903,7 +818,7 @@ private struct SettingsDetail: View {
                         }
                     } label: {
                         Image(systemName: "minus")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.regular, weight: .semibold))
                             .foregroundStyle(selectedExcludedBundle == nil ? OrbitColors.tertiaryInk(scheme) : OrbitColors.primaryInk(scheme))
                             .frame(width: 28, height: 24)
                     }
@@ -915,6 +830,246 @@ private struct SettingsDetail: View {
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
+            }
+        }
+    }
+
+    // MARK: - Window Snapping
+
+    private var windowSnappingControls: some View {
+        VStack(spacing: 16) {
+            OrbitGroupedSection("Window Snapping") {
+                OrbitSettingsRow(
+                    title: "Enable window snapping & layouts",
+                    subtitle: "Uses macOS Accessibility to snap the last active app's window via global hotkeys, the menu bar popover, or buttons below."
+                ) {
+                    Toggle(
+                        "Enable window snapping",
+                        isOn: Binding(
+                            get: { model.windowMgmtConfig.enabled },
+                            set: { enabled in
+                                var updated = model.windowMgmtConfig
+                                updated.enabled = enabled
+                                model.updateWindowManagementConfig(updated)
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                }
+                if model.windowMgmtConfig.enabled {
+                    OrbitRowDivider()
+                    if !model.permissions.accessibility.isGranted {
+                        OrbitSettingsRow(
+                            title: "Accessibility permission required",
+                            subtitle: "Grant Accessibility so Orbit can move and snap the last active app's window."
+                        ) {
+                            Button("Open Accessibility Settings") {
+                                PermissionCheckService.requestAccessibility()
+                            }
+                            .buttonStyle(OrbitSecondaryButtonStyle())
+                        }
+                        OrbitRowDivider()
+                    }
+                    OrbitSettingsRow(
+                        title: "Target app",
+                        subtitle: model.lastActiveTargetAppName != nil
+                            ? "Quick snap buttons move this app's focused window on its current display."
+                            : "Switch to another app first so Orbit knows which window to snap."
+                    ) {
+                        Text(model.lastActiveTargetAppName ?? "None yet")
+                            .font(OrbitTypography.caption.weight(.semibold))
+                            .foregroundStyle(OrbitColors.primaryInk(scheme))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(OrbitColors.subtleWell(scheme), in: Capsule())
+                    }
+                    if let feedback = model.windowMgmtFeedback {
+                        OrbitRowDivider()
+                        HStack(spacing: 8) {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: OrbitIconScale.regular))
+                                .foregroundStyle(OrbitColors.warning(scheme))
+                            Text(feedback)
+                                .font(OrbitTypography.caption)
+                                .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            Spacer()
+                            Button {
+                                model.windowMgmtFeedback = nil
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: OrbitIconScale.small, weight: .semibold))
+                                    .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Dismiss message")
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
+                    OrbitRowDivider()
+                    OrbitSettingsRow(
+                        title: "Global snap hotkeys",
+                        subtitle: "Snap the active window from anywhere while Orbit is running in the menu bar."
+                    ) {
+                        Toggle(
+                            "Global snap hotkeys",
+                            isOn: Binding(
+                                get: { model.windowMgmtConfig.hotkeysEnabled },
+                                set: { enabled in
+                                    var updated = model.windowMgmtConfig
+                                    updated.hotkeysEnabled = enabled
+                                    model.updateWindowManagementConfig(updated)
+                                }
+                            )
+                        )
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                    }
+                    OrbitRowDivider()
+                    OrbitSettingsRow(title: "Window gap") {
+                        OrbitPillMenu("\(Int(model.windowMgmtConfig.windowGapPoints)) pt") {
+                            ForEach([0.0, 4.0, 8.0, 12.0, 16.0], id: \.self) { gap in
+                                Button("\(Int(gap)) pt") {
+                                    var updated = model.windowMgmtConfig
+                                    updated.windowGapPoints = gap
+                                    model.updateWindowManagementConfig(updated)
+                                }
+                            }
+                        }
+                    }
+                    OrbitRowDivider()
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Quick snap last active window")
+                            .font(OrbitTypography.caption.weight(.medium))
+                            .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 8)], spacing: 8) {
+                            ForEach(WindowSnapAction.allCases) { action in
+                                QuickSnapTileButton(action: action) {
+                                    model.snapFrontmostWindow(action)
+                                }
+                            }
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+
+            if model.windowMgmtConfig.enabled && model.windowMgmtConfig.hotkeysEnabled {
+                OrbitGroupedSection("Snap Shortcuts") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Press a shortcut with ⌃, ⌥, or ⌘ to bind. Esc cancels, Delete clears.")
+                                .font(OrbitTypography.caption)
+                                .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            Spacer()
+                            Button("Reset Defaults") {
+                                var updated = model.windowMgmtConfig
+                                updated.snapHotkeys = WindowSnapHotkeyBinding.defaultRawBindings
+                                model.updateWindowManagementConfig(updated)
+                            }
+                            .buttonStyle(OrbitGhostButtonStyle())
+                        }
+                        ForEach([WindowSnapAction.leftHalf, .rightHalf, .topHalf, .bottomHalf, .maximize, .center]) { action in
+                            HStack(spacing: 8) {
+                                Text(action.rawValue)
+                                    .font(OrbitTypography.caption.weight(.medium))
+                                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                                Spacer()
+                                if let status = model.snapHotkeyStatuses[action] {
+                                    switch status {
+                                    case .conflict:
+                                        OrbitPill(title: "In use", tint: OrbitColors.warning(scheme), systemImage: "exclamationmark.triangle")
+                                    case .conflictWithSwitcher:
+                                        OrbitPill(title: "Clashes w/ ⌥ Tab", tint: OrbitColors.warning(scheme), systemImage: "exclamationmark.triangle")
+                                    case .conflictWithQuickPaste:
+                                        OrbitPill(title: "Clashes w/ Quick-Paste", tint: OrbitColors.warning(scheme), systemImage: "exclamationmark.triangle")
+                                    case .duplicate(_, let other):
+                                        OrbitPill(title: "Same as \(other.rawValue)", tint: OrbitColors.warning(scheme), systemImage: "exclamationmark.triangle")
+                                    case .active, .disabled:
+                                        EmptyView()
+                                    }
+                                }
+                                SnapHotkeyRecorderButton(
+                                    binding: model.windowMgmtConfig.binding(for: action),
+                                    onSelect: { newBinding in
+                                        var updated = model.windowMgmtConfig
+                                        updated.setBinding(newBinding, for: action)
+                                        model.updateWindowManagementConfig(updated)
+                                    },
+                                    onRecordingChanged: { recording in
+                                        model.setSnapHotkeysSuspended(recording)
+                                    }
+                                )
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                    .padding(16)
+                }
+            }
+
+            if model.windowMgmtConfig.enabled {
+                OrbitGroupedSection("Saved & Preset Layouts") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            HStack(spacing: 6) {
+                                Text("Layouts")
+                                    .font(OrbitTypography.captionMedium)
+                                    .foregroundStyle(OrbitColors.secondaryInk(scheme))
+                            }
+                            Spacer()
+                            Button("+ Save 2-Col Copy") {
+                                var updated = model.windowMgmtConfig
+                                let idx = updated.customLayouts.count + 1
+                                updated.addCustomLayout(
+                                    name: "Custom Layout \(idx)",
+                                    zones: [
+                                        LayoutZone(name: "Primary", x: 0, y: 0, width: 0.62, height: 1),
+                                        LayoutZone(name: "Side", x: 0.62, y: 0, width: 0.38, height: 1)
+                                    ]
+                                )
+                                model.updateWindowManagementConfig(updated)
+                            }
+                            .buttonStyle(OrbitGhostButtonStyle())
+                        }
+                        ForEach(model.windowMgmtConfig.allLayouts) { layout in
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(layout.name)
+                                        .font(OrbitTypography.body.weight(.medium))
+                                        .foregroundStyle(OrbitColors.primaryInk(scheme))
+                                    Text("\(OrbitFormat.count(layout.zones.count, singular: "zone"))\(layout.isBuiltIn ? " · Preset" : " · Custom")")
+                                        .font(OrbitTypography.caption)
+                                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                                }
+                                Spacer()
+                                if !layout.isBuiltIn {
+                                    Button(role: .destructive) {
+                                        var updated = model.windowMgmtConfig
+                                        updated.deleteCustomLayout(id: layout.id)
+                                        model.updateWindowManagementConfig(updated)
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .font(.system(size: OrbitIconScale.small))
+                                            .foregroundStyle(OrbitColors.danger(scheme))
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .help("Delete custom layout")
+                                    .accessibilityLabel("Delete \(layout.name)")
+                                }
+                                Button("Apply") {
+                                    model.applyWindowLayout(layout)
+                                }
+                                .buttonStyle(OrbitSecondaryButtonStyle())
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(OrbitColors.subtleWell(scheme), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                    .padding(16)
+                }
             }
         }
     }
@@ -960,18 +1115,49 @@ private struct SettingsDetail: View {
             }
 
             OrbitGroupedSection("Window Manager & Clipboard") {
+                ForEach([WindowSnapAction.leftHalf, .rightHalf, .topHalf, .bottomHalf, .maximize]) { action in
+                    let binding = model.windowMgmtConfig.binding(for: action)
+                    let status = model.snapHotkeyStatuses[action]
+                    let badgeInfo: (String, Color) = {
+                        if !model.windowMgmtConfig.enabled || !model.windowMgmtConfig.hotkeysEnabled || binding == nil {
+                            return ("Off", OrbitColors.secondaryInk(scheme))
+                        }
+                        if !model.permissions.accessibility.isGranted {
+                            return ("Needs Accessibility", OrbitColors.warning(scheme))
+                        }
+                        switch status {
+                        case .active: return ("Active", OrbitColors.accent(scheme))
+                        case .conflict, .conflictWithSwitcher, .conflictWithQuickPaste, .duplicate: return ("Conflict", OrbitColors.warning(scheme))
+                        case .disabled, .none: return ("Off", OrbitColors.secondaryInk(scheme))
+                        }
+                    }()
+                    OrbitShortcutRow(
+                        title: "Snap \(action.rawValue)",
+                        keyLabel: binding?.displayName ?? "None",
+                        badge: badgeInfo.0,
+                        badgeTint: badgeInfo.1
+                    )
+                    OrbitRowDivider()
+                }
                 OrbitShortcutRow(
-                    title: "Window Snapping & Layouts",
-                    keyLabel: "⌃ ⌥ ← / →",
-                    badge: model.windowMgmtConfig.enabled ? "Active" : "Optional",
-                    badgeTint: model.windowMgmtConfig.enabled ? OrbitColors.accent(scheme) : OrbitColors.secondaryInk(scheme)
-                )
-                OrbitRowDivider()
-                OrbitShortcutRow(
-                    title: "Open Clipboard History",
-                    keyLabel: "⌥ ⇧ V",
-                    badge: model.clipboard.config.isPaused ? "Paused" : "Active",
-                    badgeTint: model.clipboard.config.isPaused ? OrbitColors.warning(scheme) : OrbitColors.accent(scheme)
+                    title: "Quick-Paste Clipboard Overlay",
+                    keyLabel: model.clipboard.config.quickPasteEnabled
+                        ? (model.clipboard.config.quickPasteHotkey?.displayName ?? "None")
+                        : "Off",
+                    badge: {
+                        switch model.quickPasteStatus {
+                        case .active: return "Active"
+                        case .conflict, .conflictWithSwitcher, .conflictWithWindowSnap: return "Conflict"
+                        case .disabled: return "Off"
+                        }
+                    }(),
+                    badgeTint: {
+                        switch model.quickPasteStatus {
+                        case .active: return OrbitColors.accent(scheme)
+                        case .conflict, .conflictWithSwitcher, .conflictWithWindowSnap: return OrbitColors.warning(scheme)
+                        case .disabled: return OrbitColors.secondaryInk(scheme)
+                        }
+                    }()
                 )
             }
         }
@@ -995,15 +1181,29 @@ private struct SettingsDetail: View {
                 }
             }
 
-            OrbitGroupedSection("System Permissions (Read-Only Check)") {
+            OrbitGroupedSection("System Permissions") {
                 ForEach(Array(OrbitPermissionKind.allCases.enumerated()), id: \.element.id) { index, kind in
                     if index > 0 { OrbitRowDivider() }
                     let state = model.permissions.state(for: kind)
                     OrbitSettingsRow(title: kind.displayName, subtitle: kind.rationale) {
-                        OrbitPill(
-                            title: state == .granted ? "Granted" : (state == .notGranted ? "Not granted" : "Unknown"),
-                            tint: state.isGranted ? OrbitColors.accent(scheme) : OrbitColors.secondaryInk(scheme)
-                        )
+                        HStack(spacing: 8) {
+                            OrbitPill(
+                                title: state == .granted ? "Granted" : (state == .notGranted ? "Not granted" : "Unknown"),
+                                tint: state.isGranted ? OrbitColors.accent(scheme) : OrbitColors.secondaryInk(scheme)
+                            )
+                            if !state.isGranted {
+                                Button("Grant Access") {
+                                    switch kind {
+                                    case .accessibility:
+                                        PermissionCheckService.requestAccessibility()
+                                    case .screenRecording:
+                                        PermissionCheckService.requestScreenRecording()
+                                    }
+                                }
+                                .buttonStyle(OrbitSecondaryButtonStyle())
+                                .accessibilityLabel("Grant \(kind.displayName) permission in System Settings")
+                            }
+                        }
                     }
                 }
                 OrbitRowDivider()
@@ -1037,7 +1237,7 @@ private struct SettingsDetail: View {
 
             OrbitGroupedSection("Upcoming Pro Features") {
                 let benefits: [(String, String, String)] = [
-                    ("battery.100percent.bolt", "Battery Charge Limiter & Wattage Insights", "80% charge cap, heat protection, and per-app drain estimates."),
+                    ("bolt.fill", "Wattage & Drain Estimates", "Estimated per-app battery impact based on Energy Impact metrics."),
                     ("rectangle.split.3x1", "Custom Layouts & App Rules", "Visual zone editor, named workspace presets, and one-hotkey launch rules."),
                     ("chart.xyaxis.line", "Long-Term Hardware History", "30- to 365-day CPU, RAM, thermal, and network logs stored locally."),
                     ("doc.on.clipboard", "Power Clipboard & Snippets", "Unlimited history, pinned collections, quick-paste overlay, and text snippets."),
@@ -1108,9 +1308,9 @@ private struct SettingsDetail: View {
                 HStack(spacing: 14) {
                     OrbitMark(size: 48, style: .appBadge)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Orbit").font(.system(size: 16, weight: .bold, design: .rounded))
+                        Text("Orbit").font(OrbitTypography.section.weight(.bold))
                         Text("Version \(model.hostInfo.appVersion) (Build \(model.hostInfo.buildNumber))")
-                            .font(.system(size: 12))
+                            .font(OrbitTypography.caption)
                             .foregroundStyle(OrbitColors.secondaryInk(scheme))
                     }
                     Spacer()
@@ -1194,11 +1394,11 @@ private struct ThemePreviewTile: View {
                 HStack(spacing: 5) {
                     if isSelected {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: OrbitIconScale.small))
                             .foregroundStyle(OrbitColors.controlAccent)
                     }
                     Text(mode.rawValue)
-                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .font(OrbitTypography.caption.weight(isSelected ? .semibold : .medium))
                         .foregroundStyle(isSelected ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
                 }
             }
@@ -1232,6 +1432,167 @@ private struct ThemePreviewTile: View {
                 RoundedRectangle(cornerRadius: 4).fill(card).frame(height: 14)
             }
             .padding(8)
+        }
+    }
+}
+
+private struct QuickSnapTileButton: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @State private var isHovering = false
+    let action: WindowSnapAction
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: 5) {
+                Image(systemName: action.symbol)
+                    .font(.system(size: OrbitIconScale.small))
+                    .foregroundStyle(isHovering ? OrbitColors.primaryIndigo(scheme) : OrbitColors.secondaryInk(scheme))
+                Text(action.rawValue)
+                    .font(OrbitTypography.caption.weight(.medium))
+                    .foregroundStyle(OrbitColors.primaryInk(scheme))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6.5)
+            .background(
+                isHovering ? OrbitColors.primaryTint(scheme).opacity(0.75) : OrbitColors.subtleWell(scheme),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isHovering ? OrbitColors.primaryIndigo(scheme).opacity(0.35) : .clear, lineWidth: 1)
+            }
+        }
+        .buttonStyle(QuickSnapPressStyle(reduceMotion: systemReduceMotion))
+        .onHover { hovering in
+            if systemReduceMotion {
+                isHovering = hovering
+            } else {
+                withAnimation(OrbitMotion.resolve(systemReduceMotion: systemReduceMotion, kind: .quick)) {
+                    isHovering = hovering
+                }
+            }
+        }
+    }
+}
+
+private struct QuickSnapPressStyle: ButtonStyle {
+    let reduceMotion: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(!reduceMotion && configuration.isPressed ? 0.97 : 1.0)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: configuration.isPressed)
+    }
+}
+
+private struct SnapHotkeyRecorderButton: View {
+    @Environment(\.colorScheme) private var scheme
+    let binding: WindowSnapHotkeyBinding?
+    let onSelect: (WindowSnapHotkeyBinding?) -> Void
+    var onRecordingChanged: (Bool) -> Void = { _ in }
+
+    @State private var isRecording = false
+    @State private var feedback: String?
+    @State private var monitor: Any?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let feedback {
+                Text(feedback)
+                    .font(OrbitTypography.caption.weight(.medium))
+                    .foregroundStyle(OrbitColors.warning(scheme))
+            }
+            if binding != nil && !isRecording {
+                Button {
+                    onSelect(nil)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: OrbitIconScale.small))
+                        .foregroundStyle(OrbitColors.tertiaryInk(scheme))
+                }
+                .buttonStyle(.plain)
+                .help("Clear shortcut")
+                .accessibilityLabel("Clear shortcut")
+            }
+            Button {
+                if isRecording {
+                    stopRecording()
+                } else {
+                    startRecording()
+                }
+            } label: {
+                Text(isRecording ? "Press keys…" : (binding?.displayName ?? "Record"))
+                    .font(OrbitTypography.mono.weight(.semibold))
+                    .foregroundStyle(isRecording ? OrbitColors.primaryIndigo(scheme) : (binding != nil ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme)))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
+                    .background(
+                        isRecording ? OrbitColors.primaryTint(scheme) : OrbitColors.subtleWell(scheme),
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule().strokeBorder(
+                            isRecording ? OrbitColors.primaryIndigo(scheme) : OrbitColors.hairline(scheme),
+                            lineWidth: 1
+                        )
+                    }
+            }
+            .buttonStyle(.plain)
+            .help("Press a shortcut using ⌃, ⌥, or ⌘. Esc cancels, Delete clears.")
+        }
+        .onDisappear { stopRecording() }
+    }
+
+    private func startRecording() {
+        stopRecording()
+        feedback = nil
+        isRecording = true
+        onRecordingChanged(true)
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 { // Escape cancels
+                stopRecording()
+                return nil
+            }
+            if event.keyCode == 51 { // Delete clears
+                onSelect(nil)
+                stopRecording()
+                return nil
+            }
+            let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard flags.contains(.control) || flags.contains(.option) || flags.contains(.command) else {
+                feedback = "Hold ⌃, ⌥, or ⌘"
+                return nil
+            }
+            var carbonMods: UInt32 = 0
+            if flags.contains(.command) { carbonMods |= 256 }
+            if flags.contains(.shift) { carbonMods |= 512 }
+            if flags.contains(.option) { carbonMods |= 2048 }
+            if flags.contains(.control) { carbonMods |= 4096 }
+
+            let keyCode = UInt32(event.keyCode)
+            let label = WindowSnapHotkeyBinding.formatDisplayName(
+                keyCode: keyCode,
+                carbonModifiers: carbonMods,
+                keyLabel: event.charactersIgnoringModifiers
+            )
+            onSelect(WindowSnapHotkeyBinding(keyCode: keyCode, carbonModifiers: carbonMods, displayName: label))
+            stopRecording()
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        let wasRecording = isRecording
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+        isRecording = false
+        feedback = nil
+        if wasRecording {
+            onRecordingChanged(false)
         }
     }
 }

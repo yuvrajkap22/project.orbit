@@ -30,119 +30,158 @@ enum DiskAnalyzerService {
 
     static func scan(
         largeFileThresholdBytes: UInt64 = 100 * 1_000_000,
-        onProgress: @MainActor (DiskScanProgress) -> Void
-    ) async -> DiskScanResult {
-        let volume = volumeSnapshot()
-        let fm = FileManager.default
-        let home = fm.homeDirectoryForCurrentUser
+        shouldContinue: @escaping @Sendable () -> Bool = { true },
+        onProgress: @escaping @MainActor (DiskScanProgress) -> Void
+    ) async -> DiskScanResult? {
+        let task = Task.detached(priority: .utility) { () -> DiskScanResult? in
+            let volume = volumeSnapshot()
+            let fm = FileManager.default
+            let home = fm.homeDirectoryForCurrentUser
 
-        let roots: [(DiskCategory, [URL])] = [
-            (.applications, [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]),
-            (.downloads, [home.appendingPathComponent("Downloads")]),
-            (.documents, [home.appendingPathComponent("Documents")]),
-            (.caches, [home.appendingPathComponent("Library/Caches")]),
-            (.temporary, [URL(fileURLWithPath: NSTemporaryDirectory())])
-        ]
+            let roots: [(DiskCategory, [URL])] = [
+                (.applications, [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]),
+                (.downloads, [home.appendingPathComponent("Downloads")]),
+                (.documents, [home.appendingPathComponent("Documents")]),
+                (.caches, [home.appendingPathComponent("Library/Caches")]),
+                (.temporary, [URL(fileURLWithPath: NSTemporaryDirectory())])
+            ]
 
-        var allItems: [DiskItemRecord] = []
-        var largeFiles: [DiskItemRecord] = []
-        var summaries: [DiskCategorySummary] = []
-        var totalScanned = 0
-        var totalSkipped = 0
+            var allItems: [DiskItemRecord] = []
+            var largeFilesByPath: [String: DiskItemRecord] = [:]
+            var summaries: [DiskCategorySummary] = []
+            var totalScanned = 0
+            var totalSkipped = 0
+            var lastProgressEmit = Date.distantPast
 
-        for (category, urls) in roots {
-            if Task.isCancelled { break }
-            var categoryBytes: UInt64 = 0
-            var categoryCount = 0
+            for (category, urls) in roots {
+                if Task.isCancelled || !shouldContinue() { return nil }
+                var categoryBytes: UInt64 = 0
+                var categoryCount = 0
+                var categoryPartial = false
 
-            for rootURL in urls {
-                if Task.isCancelled { break }
-                guard fm.fileExists(atPath: rootURL.path) else { continue }
-                let resourceKeys: [URLResourceKey] = [
-                    .isDirectoryKey,
-                    .isSymbolicLinkKey,
-                    .fileSizeKey,
-                    .totalFileAllocatedSizeKey,
-                    .contentModificationDateKey
-                ]
-                guard let children = try? fm.contentsOfDirectory(
-                    at: rootURL,
-                    includingPropertiesForKeys: resourceKeys,
-                    options: [.skipsPackageDescendants]
-                ) else {
-                    totalSkipped += 1
-                    continue
-                }
-
-                for child in children {
-                    if Task.isCancelled { break }
-                    guard let values = try? child.resourceValues(forKeys: Set(resourceKeys)) else {
+                for rootURL in urls {
+                    if Task.isCancelled || !shouldContinue() { return nil }
+                    guard fm.fileExists(atPath: rootURL.path) else { continue }
+                    let resourceKeys: [URLResourceKey] = [
+                        .isDirectoryKey,
+                        .isPackageKey,
+                        .isSymbolicLinkKey,
+                        .fileSizeKey,
+                        .totalFileAllocatedSizeKey,
+                        .contentModificationDateKey
+                    ]
+                    // Empty options: include hidden files/folders at top level too.
+                    guard let children = try? fm.contentsOfDirectory(
+                        at: rootURL,
+                        includingPropertiesForKeys: resourceKeys,
+                        options: []
+                    ) else {
                         totalSkipped += 1
-                        continue
-                    }
-                    // Strict symlink safety: never follow symlinks during disk measurement.
-                    if values.isSymbolicLink == true {
+                        categoryPartial = true
                         continue
                     }
 
-                    let isDir = values.isDirectory ?? false
-                    let size: UInt64
-                    if isDir {
-                        let result = directorySize(of: child, maxDepth: 5)
-                        size = result.bytes
-                        totalSkipped += result.skipped
-                    } else {
-                        size = UInt64(max(0, values.totalFileAllocatedSize ?? values.fileSize ?? 0))
-                    }
+                    for child in children {
+                        if Task.isCancelled || !shouldContinue() { return nil }
+                        guard let values = try? child.resourceValues(forKeys: Set(resourceKeys)) else {
+                            totalSkipped += 1
+                            categoryPartial = true
+                            continue
+                        }
+                        if values.isSymbolicLink == true {
+                            continue
+                        }
 
-                    let record = DiskItemRecord(
-                        name: child.lastPathComponent,
-                        path: child.path,
-                        sizeBytes: size,
-                        category: category,
-                        isDirectory: isDir,
-                        modifiedAt: values.contentModificationDate
-                    )
-                    allItems.append(record)
-                    categoryBytes &+= size
-                    categoryCount += 1
-                    totalScanned += 1
+                        let isDir = values.isDirectory == true
+                        let isPackage = values.isPackage == true
+                        let size: UInt64
+                        var itemPartial = false
 
-                    if !isDir && size >= largeFileThresholdBytes && category != .applications {
-                        largeFiles.append(
-                            DiskItemRecord(
-                                name: child.lastPathComponent,
-                                path: child.path,
-                                sizeBytes: size,
-                                category: .largeFiles,
-                                isDirectory: false,
-                                modifiedAt: values.contentModificationDate
+                        if isDir {
+                            let measure = DiskScannerCore.measureDirectory(
+                                at: child,
+                                category: category,
+                                largeFileThresholdBytes: largeFileThresholdBytes,
+                                collectLargeFiles: category != .applications && !isPackage,
+                                isCancelled: { Task.isCancelled || !shouldContinue() }
                             )
-                        )
-                    }
+                            if Task.isCancelled || !shouldContinue() { return nil }
+                            size = measure.bytes
+                            totalSkipped += measure.skipped
+                            itemPartial = measure.isPartial
+                            if measure.isPartial { categoryPartial = true }
+                            for lf in measure.largeFiles {
+                                largeFilesByPath[lf.path] = lf
+                            }
+                        } else {
+                            size = UInt64(max(0, values.totalFileAllocatedSize ?? values.fileSize ?? 0))
+                            if size >= largeFileThresholdBytes && category != .applications && !isPackage {
+                                let lf = DiskItemRecord(
+                                    name: child.lastPathComponent,
+                                    path: child.path,
+                                    sizeBytes: size,
+                                    category: .largeFiles,
+                                    isDirectory: false,
+                                    modifiedAt: values.contentModificationDate
+                                )
+                                largeFilesByPath[lf.path] = lf
+                            }
+                        }
 
-                    if totalScanned % 25 == 0 {
-                        await onProgress(DiskScanProgress(currentCategory: category, scannedItems: totalScanned, skippedRestricted: totalSkipped))
+                        let record = DiskItemRecord(
+                            name: child.lastPathComponent,
+                            path: child.path,
+                            sizeBytes: size,
+                            category: category,
+                            isDirectory: isDir,
+                            isPartialSize: itemPartial,
+                            modifiedAt: values.contentModificationDate
+                        )
+                        allItems.append(record)
+                        categoryBytes &+= size
+                        categoryCount += 1
+                        totalScanned += 1
+
+                        let now = Date()
+                        if now.timeIntervalSince(lastProgressEmit) >= 0.12 {
+                            lastProgressEmit = now
+                            let progress = DiskScanProgress(
+                                currentCategory: category,
+                                scannedItems: totalScanned,
+                                skippedRestricted: totalSkipped
+                            )
+                            if !Task.isCancelled && shouldContinue() {
+                                await onProgress(progress)
+                            }
+                        }
                     }
                 }
+
+                summaries.append(DiskCategorySummary(category: category, totalBytes: categoryBytes, itemCount: categoryCount, isPartial: categoryPartial))
             }
 
-            summaries.append(DiskCategorySummary(category: category, totalBytes: categoryBytes, itemCount: categoryCount))
+            if Task.isCancelled || !shouldContinue() { return nil }
+
+            let largeFiles = Array(largeFilesByPath.values)
+            let largeTotal = largeFiles.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
+            summaries.append(DiskCategorySummary(category: .largeFiles, totalBytes: largeTotal, itemCount: largeFiles.count, isPartial: false))
+            allItems.append(contentsOf: largeFiles)
+            allItems.sort { $0.sizeBytes > $1.sizeBytes }
+
+            await onProgress(DiskScanProgress(currentCategory: nil, scannedItems: totalScanned, skippedRestricted: totalSkipped))
+
+            return DiskScanResult(
+                volume: volume,
+                categorySummaries: summaries,
+                items: allItems,
+                skippedRestrictedCount: totalSkipped
+            )
         }
-
-        let largeTotal = largeFiles.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
-        summaries.append(DiskCategorySummary(category: .largeFiles, totalBytes: largeTotal, itemCount: largeFiles.count))
-        allItems.append(contentsOf: largeFiles)
-        allItems.sort { $0.sizeBytes > $1.sizeBytes }
-
-        await onProgress(DiskScanProgress(currentCategory: nil, scannedItems: totalScanned, skippedRestricted: totalSkipped))
-
-        return DiskScanResult(
-            volume: volume,
-            categorySummaries: summaries,
-            items: allItems,
-            skippedRestrictedCount: totalSkipped
-        )
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     /// Safely moves a validated user item to the macOS Trash (recoverable). Never performs irreversible `removeItem`.
@@ -168,41 +207,5 @@ enum DiskAnalyzerService {
         var resultingURL: NSURL?
         try FileManager.default.trashItem(at: url, resultingItemURL: &resultingURL)
         OrbitLogger.monitoring.info("Moved user-approved item to Trash: \(item.name, privacy: .public)")
-    }
-
-    private static func directorySize(of url: URL, maxDepth: Int) -> (bytes: UInt64, skipped: Int) {
-        guard maxDepth >= 0 else { return (0, 0) }
-        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey, .totalFileAllocatedSizeKey, .fileSizeKey]
-        guard let enumerator = FileManager.default.enumerator(
-            at: url,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles],
-            errorHandler: { _, _ in true }
-        ) else {
-            return (0, 1)
-        }
-
-        var bytes: UInt64 = 0
-        var skipped = 0
-        var visited = 0
-        let visitCap = 25_000
-
-        for case let fileURL as URL in enumerator {
-            if Task.isCancelled || visited >= visitCap { break }
-            visited += 1
-            guard let values = try? fileURL.resourceValues(forKeys: Set(keys)) else {
-                skipped += 1
-                continue
-            }
-            if values.isSymbolicLink == true {
-                enumerator.skipDescendants()
-                continue
-            }
-            if values.isDirectory == true {
-                continue
-            }
-            bytes &+= UInt64(max(0, values.totalFileAllocatedSize ?? values.fileSize ?? 0))
-        }
-        return (bytes, skipped)
     }
 }

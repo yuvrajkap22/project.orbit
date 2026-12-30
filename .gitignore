@@ -20,6 +20,7 @@ archive/
 *.zip
 ORBIT.dmg
 *.dmg
+*.dmg.sha256
 *.log
 
 # Reference archive (never commit)

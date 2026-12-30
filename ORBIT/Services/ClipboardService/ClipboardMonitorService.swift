@@ -2,33 +2,55 @@ import AppKit
 import Foundation
 import OrbitCore
 
-/// Local-only clipboard history monitor using `NSPasteboard.general.changeCount`.
+private final class ClipboardWorkspaceObserverToken: @unchecked Sendable {
+    private let token: any NSObjectProtocol
+    init(token: any NSObjectProtocol) { self.token = token }
+    deinit { NSWorkspace.shared.notificationCenter.removeObserver(token) }
+}
+
+/// Local-only, AES-256-GCM encrypted clipboard history monitor using `NSPasteboard.general.changeCount`.
 /// - Zero uploads or network calls.
-/// - Respects password-manager exclusions and `org.nspasteboard.ConcealedType` / `TransientType`.
-/// - Caps stored image size so memory & disk stay lightweight.
+/// - Respects password-manager exclusions with a 1.5 s grace window + `org.nspasteboard.ConcealedType`.
+/// - Stores images (`<= 5 MB`) as separate encrypted files with a `200 MB` total cap (pinned items never evicted).
+/// - Flushes pending edits synchronously on quit and never overwrites unreadable files with an empty list.
 @MainActor
 final class ClipboardMonitorService: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
     @Published var config: ClipboardConfiguration
+    @Published var storageNotice: String?
+    @Published var lastSkippedReason: String?
+    @Published private(set) var isPersistencePaused = false
+    @Published private(set) var storageStatus: ClipboardStorageStatus = .healthy
+    @Published private(set) var thumbnailCache: [UUID: NSImage] = [:]
 
     private let preferences: any OrbitPreferencesStore
-    private let storageURL: URL
+    private let engine: ClipboardStorageEngine
     private var lastChangeCount: Int
+    private var lastExcludedAppActiveAt: Date?
     private var pollTask: Task<Void, Never>?
     private var saveTask: Task<Void, Never>?
+    private var hasPendingSave = false
     private var imageDecodeTask: Task<Void, Never>?
+    private var thumbnailInFlight: Set<UUID> = []
+    private var activationObserver: ClipboardWorkspaceObserverToken?
 
-    nonisolated private static let maxImageBytes = 512 * 1024
-    nonisolated private static let maxRawTiffDecodeBytes = 8 * 1024 * 1024
+    nonisolated private static let maxImageBytes = ClipboardLogic.defaultMaxImageBytes // 5 MB
+    nonisolated private static let maxRawTiffDecodeBytes = 24 * 1024 * 1024
 
     init(
         preferences: any OrbitPreferencesStore = UserDefaultsPreferencesStore(),
-        storageURL: URL? = nil
+        storageDirectoryURL: URL? = nil,
+        keyStore: (any ClipboardKeyStoring)? = nil
     ) {
         self.preferences = preferences
         self.config = ClipboardConfiguration.decoded(from: preferences.string(forKey: OrbitPreferenceKey.clipboardConfiguration))
-        self.storageURL = storageURL ?? Self.defaultStorageURL()
+        let dir = storageDirectoryURL ?? Self.defaultStorageDirectoryURL()
+        self.engine = ClipboardStorageEngine(
+            directoryURL: dir,
+            keyStore: keyStore ?? ClipboardKeychainStore()
+        )
         self.lastChangeCount = NSPasteboard.general.changeCount
+        observeExcludedAppActivations()
         loadFromDisk()
         startPolling()
     }
@@ -39,13 +61,17 @@ final class ClipboardMonitorService: ObservableObject {
         imageDecodeTask?.cancel()
     }
 
+    func retryStorageLoad() {
+        loadFromDisk()
+    }
+
     func updateConfig(_ newConfig: ClipboardConfiguration) {
         config = newConfig
         if let encoded = newConfig.encodedString() {
             preferences.set(encoded, forKey: OrbitPreferenceKey.clipboardConfiguration)
         }
         items = ClipboardLogic.applyRetentionAndCap(items, config: newConfig)
-        saveToDisk()
+        scheduleSave()
     }
 
     func setPaused(_ paused: Bool) {
@@ -54,13 +80,53 @@ final class ClipboardMonitorService: ObservableObject {
         updateConfig(updated)
     }
 
+    func imageData(for item: ClipboardItem) -> Data? {
+        if let inline = item.imageData { return inline }
+        guard let fileName = item.imageFileName else { return nil }
+        return engine.loadImageData(fileName: fileName)
+    }
+
+    /// Decrypts and decodes an image thumbnail off the main thread, caching it strictly in memory.
+    func requestThumbnail(for item: ClipboardItem) {
+        guard item.kind == .image,
+              thumbnailCache[item.id] == nil,
+              !thumbnailInFlight.contains(item.id) else { return }
+        let id = item.id
+        let inline = item.imageData
+        let fileName = item.imageFileName
+        let eng = engine
+        thumbnailInFlight.insert(id)
+
+        Task.detached(priority: .utility) { [weak self] in
+            let rawData: Data? = inline ?? fileName.flatMap { eng.loadImageData(fileName: $0) }
+            let image = rawData.flatMap { NSImage(data: $0) }
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.thumbnailInFlight.remove(id)
+                guard let image else { return }
+                // Bound memory-only cache to 60 thumbnails.
+                if self.thumbnailCache.count >= 60, let firstKey = self.thumbnailCache.keys.first {
+                    self.thumbnailCache.removeValue(forKey: firstKey)
+                }
+                self.thumbnailCache[id] = image
+            }
+        }
+    }
+
+    func clearThumbnailCache() {
+        thumbnailCache.removeAll()
+        thumbnailInFlight.removeAll()
+    }
+
     func copyToPasteboard(_ item: ClipboardItem) {
         let pb = NSPasteboard.general
         pb.clearContents()
         switch item.kind {
         case .image:
-            if let data = item.imageData {
+            if let data = imageData(for: item) {
                 pb.setData(data, forType: .png)
+            } else {
+                lastSkippedReason = "Stored image could not be decrypted or is missing."
             }
         case .richText:
             if let rtf = item.rtfData {
@@ -88,23 +154,48 @@ final class ClipboardMonitorService: ObservableObject {
     func togglePin(id: UUID) {
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].isPinned.toggle()
-        saveToDisk()
+        scheduleSave()
     }
 
     func toggleFavorite(id: UUID) {
         guard let idx = items.firstIndex(where: { $0.id == id }) else { return }
         items[idx].isFavorite.toggle()
-        saveToDisk()
+        scheduleSave()
     }
 
     func deleteItem(id: UUID) {
+        if let existing = items.first(where: { $0.id == id }) {
+            engine.deleteImageFile(fileName: existing.imageFileName)
+        }
+        thumbnailCache.removeValue(forKey: id)
+        thumbnailInFlight.remove(id)
         items.removeAll { $0.id == id }
-        saveToDisk()
+        scheduleSave()
     }
 
+    /// Clears clipboard history. When `keepPinned == false`, also deletes ALL backups,
+    /// corrupt copies, encrypted image files from disk, and clears the in-memory thumbnail cache.
     func clearHistory(keepPinned: Bool = true) {
-        items = keepPinned ? items.filter(\.isPinned) : []
-        saveToDisk()
+        if keepPinned {
+            let removed = items.filter { !$0.isPinned }
+            for item in removed {
+                engine.deleteImageFile(fileName: item.imageFileName)
+                thumbnailCache.removeValue(forKey: item.id)
+                thumbnailInFlight.remove(item.id)
+            }
+            items = items.filter(\.isPinned)
+            scheduleSave()
+        } else {
+            saveTask?.cancel()
+            hasPendingSave = false
+            items = []
+            clearThumbnailCache()
+            engine.clearAllData()
+            storageStatus = .healthy
+            isPersistencePaused = false
+            storageNotice = nil
+            lastSkippedReason = nil
+        }
     }
 
     func tearDown() {
@@ -112,8 +203,46 @@ final class ClipboardMonitorService: ObservableObject {
         pollTask = nil
         imageDecodeTask?.cancel()
         imageDecodeTask = nil
+        flushPendingSave()
+    }
+
+    /// Synchronously flushes any queued edit to encrypted disk storage before quit.
+    func flushPendingSave() {
         saveTask?.cancel()
         saveTask = nil
+        guard hasPendingSave, !isPersistencePaused else { return }
+        hasPendingSave = false
+        if case .failure(let err) = engine.save(items: items) {
+            storageStatus = .writeFailed(err.message)
+            storageNotice = "Could not save clipboard history on quit: \(err.message)"
+            OrbitLogger.app.error("Failed to flush clipboard history: \(err.message, privacy: .public)")
+        }
+    }
+
+    // MARK: - Excluded App Observation (1.5 s grace window)
+
+    private func observeExcludedAppActivations() {
+        if let front = NSWorkspace.shared.frontmostApplication,
+           ClipboardLogic.isExcludedApp(bundleID: front.bundleIdentifier, excluded: config.excludedBundleIdentifiers) {
+            lastExcludedAppActiveAt = .now
+        }
+        let token = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
+                return
+            }
+            let bundleID = app.bundleIdentifier
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if ClipboardLogic.isExcludedApp(bundleID: bundleID, excluded: self.config.excludedBundleIdentifiers) {
+                    self.lastExcludedAppActiveAt = .now
+                }
+            }
+        }
+        activationObserver = ClipboardWorkspaceObserverToken(token: token)
     }
 
     // MARK: - Polling
@@ -140,62 +269,60 @@ final class ClipboardMonitorService: ObservableObject {
         guard currentCount != lastChangeCount else { return }
         lastChangeCount = currentCount
 
-        // Check source app exclusions (e.g., 1Password, Bitwarden, Keychain Access).
         let sourceApp = NSWorkspace.shared.frontmostApplication
         let sourceBundleID = sourceApp?.bundleIdentifier
         if ClipboardLogic.isExcludedApp(bundleID: sourceBundleID, excluded: config.excludedBundleIdentifiers) {
+            lastExcludedAppActiveAt = .now
+            return
+        }
+        // 1.5 s grace window after an excluded app (e.g. password manager) was active.
+        if ClipboardLogic.isWithinExcludedGraceWindow(lastExcludedActiveAt: lastExcludedAppActiveAt) {
+            lastSkippedReason = "Skipped item copied shortly after switching from an excluded app."
             return
         }
 
-        // Check sensitive/concealed pasteboard type markers.
         let typeNames = (pb.types ?? []).map(\.rawValue)
         if config.ignoreConcealedTypes && ClipboardLogic.containsConcealedType(typeNames) {
             return
         }
 
         let sourceName = sourceApp?.localizedName
-        var captured: ClipboardItem?
         let plainText = pb.string(forType: .string)
         let hasPlainText = !(plainText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
 
-        // Prefer image only when there is no plain text (avoids duplicating rich web selections
-        // and avoids stalling @MainActor decoding large TIFF screenshots).
         if config.storeImages && !hasPlainText {
-            if let pngData = pb.data(forType: .png), !pngData.isEmpty, pngData.count <= Self.maxImageBytes {
-                captured = ClipboardItem(
-                    kind: .image,
-                    imageData: pngData,
-                    sourceAppName: sourceName,
-                    sourceBundleID: sourceBundleID,
-                    contentHash: ClipboardLogic.stableHash(for: pngData)
-                )
-            } else if let tiffData = pb.data(forType: .tiff), !tiffData.isEmpty, tiffData.count <= Self.maxRawTiffDecodeBytes {
-                let currentConfig = config
+            if let pngData = pb.data(forType: .png), !pngData.isEmpty {
+                guard pngData.count <= Self.maxImageBytes else {
+                    lastSkippedReason = "Skipped image (\(OrbitFormat.memoryBytes(UInt64(pngData.count)))) — exceeds the 5 MB image limit."
+                    return
+                }
+                insertImageItem(pngData: pngData, sourceName: sourceName, sourceBundleID: sourceBundleID)
+                return
+            } else if let tiffData = pb.data(forType: .tiff), !tiffData.isEmpty {
+                guard tiffData.count <= Self.maxRawTiffDecodeBytes else {
+                    lastSkippedReason = "Skipped image — raw TIFF exceeds decode limit."
+                    return
+                }
                 imageDecodeTask?.cancel()
                 imageDecodeTask = Task.detached(priority: .utility) { [weak self] in
                     guard let pngData = Self.compressedPNG(from: tiffData),
                           !pngData.isEmpty,
-                          pngData.count <= Self.maxImageBytes,
                           !Task.isCancelled else { return }
-                    let hash = ClipboardLogic.stableHash(for: pngData)
-                    let item = ClipboardItem(
-                        kind: .image,
-                        imageData: pngData,
-                        sourceAppName: sourceName,
-                        sourceBundleID: sourceBundleID,
-                        contentHash: hash
-                    )
                     await MainActor.run { [weak self] in
                         guard let self, !self.config.isPaused else { return }
-                        self.items = ClipboardLogic.deduplicateAndInsert(item, into: self.items, config: currentConfig)
-                        self.saveToDisk()
+                        guard pngData.count <= Self.maxImageBytes else {
+                            self.lastSkippedReason = "Skipped image (\(OrbitFormat.memoryBytes(UInt64(pngData.count)))) — exceeds the 5 MB image limit."
+                            return
+                        }
+                        self.insertImageItem(pngData: pngData, sourceName: sourceName, sourceBundleID: sourceBundleID)
                     }
                 }
                 return
             }
         }
 
-        if captured == nil, let rtf = pb.data(forType: .rtf), let text = plainText, !text.isEmpty {
+        var captured: ClipboardItem?
+        if let rtf = pb.data(forType: .rtf), let text = plainText, !text.isEmpty {
             let trimmedText = String(text.prefix(50_000))
             captured = ClipboardItem(
                 kind: .richText,
@@ -222,8 +349,49 @@ final class ClipboardMonitorService: ObservableObject {
         }
 
         guard let item = captured else { return }
-        items = ClipboardLogic.deduplicateAndInsert(item, into: items, config: config)
-        saveToDisk()
+        let capResult = ClipboardLogic.enforceStorageCap(existing: items, newItemBytes: item.sizeBytes)
+        guard capResult.canFitNewItem else {
+            lastSkippedReason = "Skipped item — pinned items fill the 200 MB clipboard storage cap."
+            return
+        }
+        for evicted in capResult.evicted {
+            engine.deleteImageFile(fileName: evicted.imageFileName)
+        }
+        lastSkippedReason = nil
+        items = ClipboardLogic.deduplicateAndInsert(item, into: capResult.kept, config: config)
+        scheduleSave()
+    }
+
+    private func insertImageItem(pngData: Data, sourceName: String?, sourceBundleID: String?) {
+        let capResult = ClipboardLogic.enforceStorageCap(existing: items, newItemBytes: pngData.count)
+        guard capResult.canFitNewItem else {
+            lastSkippedReason = "Skipped image — pinned items fill the 200 MB clipboard storage cap."
+            return
+        }
+        let id = UUID()
+        let fileName = "\(id.uuidString).enc"
+        if !isPersistencePaused {
+            if case .failure(let err) = engine.saveImageData(pngData, fileName: fileName) {
+                lastSkippedReason = "Skipped image — \(err.message)"
+                return
+            }
+        }
+        for evicted in capResult.evicted {
+            engine.deleteImageFile(fileName: evicted.imageFileName)
+        }
+        let item = ClipboardItem(
+            id: id,
+            kind: .image,
+            imageData: nil,
+            imageFileName: fileName,
+            imageByteCount: pngData.count,
+            sourceAppName: sourceName,
+            sourceBundleID: sourceBundleID,
+            contentHash: ClipboardLogic.stableHash(for: pngData)
+        )
+        lastSkippedReason = nil
+        items = ClipboardLogic.deduplicateAndInsert(item, into: capResult.kept, config: config)
+        scheduleSave()
     }
 
     nonisolated private static func compressedPNG(from tiffData: Data?) -> Data? {
@@ -242,40 +410,43 @@ final class ClipboardMonitorService: ObservableObject {
         return url.host != nil
     }
 
-    // MARK: - Local JSON Persistence
+    // MARK: - Encrypted Local Persistence
 
-    private static func defaultStorageURL() -> URL {
+    private static func defaultStorageDirectoryURL() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return base
-            .appendingPathComponent("ORBIT", isDirectory: true)
-            .appendingPathComponent("clipboard-history.json", isDirectory: false)
+        return base.appendingPathComponent("ORBIT", isDirectory: true)
     }
 
     private func loadFromDisk() {
-        guard let data = try? Data(contentsOf: storageURL),
-              let decoded = try? JSONDecoder().decode([ClipboardItem].self, from: data) else {
-            items = []
-            return
-        }
-        items = ClipboardLogic.applyRetentionAndCap(decoded, config: config)
+        let result = engine.load(config: config)
+        items = result.items
+        storageStatus = result.status
+        storageNotice = result.notice
+        isPersistencePaused = result.isPersistencePaused
     }
 
-    private func saveToDisk() {
+    private func scheduleSave() {
+        guard !isPersistencePaused else {
+            lastSkippedReason = "Changes are kept in memory only while clipboard encryption is unavailable."
+            return
+        }
+        hasPendingSave = true
         saveTask?.cancel()
         let snapshot = items
-        let url = storageURL
-        saveTask = Task.detached(priority: .utility) {
-            // Coalesce rapid pin/favorite/delete edits so writes stay ordered and lightweight.
+        let eng = engine
+        saveTask = Task.detached(priority: .utility) { [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
-            do {
-                let parent = url.deletingLastPathComponent()
-                try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-                let data = try JSONEncoder().encode(snapshot)
-                try data.write(to: url, options: [.atomic])
-            } catch {
-                OrbitLogger.app.error("Failed to save clipboard history: \(error.localizedDescription, privacy: .public)")
+            let result = eng.save(items: snapshot)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.hasPendingSave = false
+                if case .failure(let err) = result {
+                    self.storageStatus = .writeFailed(err.message)
+                    self.storageNotice = "Could not save encrypted clipboard history: \(err.message)"
+                    OrbitLogger.app.error("Failed to save clipboard history: \(err.message, privacy: .public)")
+                }
             }
         }
     }

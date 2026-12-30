@@ -37,12 +37,10 @@ struct DiskAnalyzerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OrbitTheme.Spacing.comfortable) {
-                HStack(alignment: .center) {
-                    OrbitSectionHeader(
-                        title: "Disk Analyzer",
-                        detail: "\(volume.volumeName) · symlink-safe scanning · recoverable Move to Trash cleanup"
-                    )
-                    Spacer()
+                OrbitPageHeader(
+                    title: "Disk Analyzer",
+                    subtitle: "\(volume.volumeName) · symlink-safe scanning · recoverable Move to Trash cleanup"
+                ) {
                     if model.isScanningDisk {
                         Button("Cancel Scan") {
                             model.cancelDiskScan()
@@ -114,11 +112,13 @@ struct DiskAnalyzerView: View {
                                 id: summary.id,
                                 label: summary.category.rawValue,
                                 value: Double(summary.totalBytes),
-                                displayValue: OrbitFormat.diskBytes(summary.totalBytes),
+                                displayValue: summary.isPartial
+                                    ? "at least \(OrbitFormat.diskBytes(summary.totalBytes))"
+                                    : OrbitFormat.diskBytes(summary.totalBytes),
                                 color: colorFor(summary.category)
                             )
                         }
-                    let scannedTotal = segments.reduce(0.0) { $0 + $1.value }
+                    let scannedTotal = Double(result.uniqueTotalBytes)
 
                     OrbitCard {
                         VStack(alignment: .leading, spacing: OrbitTheme.Spacing.standard) {
@@ -200,8 +200,15 @@ struct DiskAnalyzerView: View {
                         model.startDiskScan()
                     }
                 }
+
+                DeveloperCachesSection()
             }
             .padding(OrbitTheme.Spacing.page)
+        }
+        .onAppear {
+            if model.devCacheResult == nil && !model.isScanningDevCaches {
+                model.scanDeveloperCaches()
+            }
         }
         .confirmationDialog(
             pendingTrash.map { "Move “\($0.name)” to Trash?" } ?? "",
@@ -285,7 +292,7 @@ private struct DiskItemRow: View {
                     .foregroundStyle(OrbitColors.primaryInk(scheme))
                     .lineLimit(1)
                 Text(item.path)
-                    .font(.system(size: 10.5))
+                    .font(OrbitTypography.caption)
                     .foregroundStyle(OrbitColors.tertiaryInk(scheme))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -294,7 +301,7 @@ private struct DiskItemRow: View {
 
             OrbitPill(title: item.category.rawValue, tint: OrbitColors.secondaryInk(scheme))
 
-            Text(OrbitFormat.diskBytes(item.sizeBytes))
+            Text(item.isPartialSize ? "≥ \(OrbitFormat.diskBytes(item.sizeBytes))" : OrbitFormat.diskBytes(item.sizeBytes))
                 .font(OrbitTypography.monoValue)
                 .foregroundStyle(OrbitColors.primaryInk(scheme))
                 .monospacedDigit()
@@ -305,7 +312,7 @@ private struct DiskItemRow: View {
                     NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
                 } label: {
                     Image(systemName: "magnifyingglass.circle")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: OrbitIconScale.regular))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -319,7 +326,7 @@ private struct DiskItemRow: View {
                     NSPasteboard.general.setString(item.path, forType: .string)
                 } label: {
                     Image(systemName: "doc.on.doc")
-                        .font(.system(size: 12))
+                        .font(.system(size: OrbitIconScale.regular))
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -331,7 +338,7 @@ private struct DiskItemRow: View {
                 if canTrash {
                     Button(action: onTrash) {
                         Image(systemName: "trash")
-                            .font(.system(size: 12))
+                            .font(.system(size: OrbitIconScale.regular))
                             .foregroundStyle(OrbitColors.danger(scheme))
                             .frame(width: 24, height: 24)
                             .contentShape(Rectangle())

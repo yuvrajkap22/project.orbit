@@ -9,12 +9,13 @@ struct MetricCard: View {
     let detail: String
     let icon: String
     let tint: Color
-    let progress: Double
+    let progress: Double?
     var showRing: Bool = false
     var action: (() -> Void)? = nil
 
     private var clamped: Double {
-        min(max(progress.isFinite ? progress : 0, 0), 1)
+        guard let progress else { return 0 }
+        return min(max(progress.isFinite ? progress : 0, 0), 1)
     }
 
     var body: some View {
@@ -41,7 +42,7 @@ struct MetricCard: View {
                 HStack(spacing: OrbitTheme.Spacing.compact) {
                     OrbitIconBadge(systemName: icon, tint: tint, size: 24)
                     Text(title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(OrbitTypography.caption.weight(.medium))
                         .foregroundStyle(OrbitColors.secondaryInk(scheme))
                         .lineLimit(1)
                     Spacer(minLength: 8)
@@ -50,10 +51,10 @@ struct MetricCard: View {
                     }
                     if isInteractive {
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(.system(size: OrbitIconScale.small, weight: .semibold))
                             .foregroundStyle(isHovering ? OrbitColors.primaryInk(scheme) : OrbitColors.secondaryInk(scheme))
                             .offset(x: (isHovering && !reduceMotion) ? 1.5 : 0)
-                            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: isHovering)
+                            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: isHovering)
                     }
                 }
 
@@ -67,11 +68,15 @@ struct MetricCard: View {
                     .frame(minHeight: 34, alignment: .leading)
 
                 GeometryReader { proxy in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(OrbitColors.surfaceMuted(scheme))
-                        Capsule()
-                            .fill(tint)
-                            .frame(width: max(clamped > 0 ? 5 : 0, proxy.size.width * clamped))
+                    if progress != nil {
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(OrbitColors.surfaceMuted(scheme))
+                            Capsule()
+                                .fill(tint)
+                                .frame(width: max(clamped > 0 ? 5 : 0, proxy.size.width * clamped))
+                        }
+                    } else {
+                        Color.clear
                     }
                 }
                 .frame(height: 5)
@@ -93,6 +98,6 @@ private struct MetricCardButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(configuration.isPressed ? 0.88 : 1.0)
-            .animation(reduceMotion ? nil : OrbitTheme.Motion.quick, value: configuration.isPressed)
+            .animation(OrbitMotion.resolve(systemReduceMotion: reduceMotion, kind: .quick), value: configuration.isPressed)
     }
 }

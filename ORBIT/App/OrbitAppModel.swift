@@ -33,8 +33,16 @@ final class OrbitAppModel: ObservableObject {
     @Published private(set) var isScanningDisk = false
     @Published private(set) var diskScanProgress: DiskScanProgress?
     @Published private(set) var diskScanResult: DiskScanResult?
+    @Published private(set) var isScanningDevCaches = false
+    @Published private(set) var devCacheResult: DeveloperCacheScanResult?
+    @Published var devCacheNotice: String?
+    @Published var devCacheError: String?
+    @Published private(set) var lastDevCacheCleanupFailures: [DeveloperCacheTrashFailure] = []
     @Published private(set) var hotkeyStatus: GlobalHotkeyStatus = .disabled
+    @Published private(set) var snapHotkeyStatuses: [WindowSnapAction: SnapHotkeyStatus] = [:]
+    @Published private(set) var quickPasteStatus: QuickPasteHotkeyStatus = .disabled
     @Published private(set) var commandTabStatus: CommandTabTapStatus = .disabled
+    @Published var windowMgmtFeedback: String?
     @Published var switcherConfig: WindowSwitcherConfiguration = .default
     @Published var windowMgmtConfig: WindowManagementConfiguration = .default
     @Published var selectedSection: NavigationSection = .overview
@@ -54,6 +62,7 @@ final class OrbitAppModel: ObservableObject {
     let keepAwake = KeepAwakeController()
     let batteryAlerts = BatteryAlertService()
     lazy var clipboard = ClipboardMonitorService(preferences: preferences)
+    lazy var quickPasteOverlay = QuickPasteOverlayController(clipboard: clipboard)
     let hotkeyService = GlobalHotkeyService()
     lazy var updateService = OrbitUpdateService(currentVersion: hostInfo.appVersion, preferences: preferences)
     let updateToast = UpdateToastController()
@@ -66,6 +75,9 @@ final class OrbitAppModel: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var loopTask: Task<Void, Never>?
     private var diskScanTask: Task<Void, Never>?
+    private var activeDiskScanID = UUID()
+    private var devCacheScanTask: Task<Void, Never>?
+    private var activeDevCacheScanID = UUID()
     private var cancellables: Set<AnyCancellable> = []
     private var wakeObserver: WorkspaceNotificationToken?
     private var activeObserver: WorkspaceNotificationToken?
@@ -144,6 +156,7 @@ final class OrbitAppModel: ObservableObject {
         diskScanTask?.cancel()
         hotkeyService.tearDown()
         switcherOverlay.dismiss()
+        quickPasteOverlay.dismiss()
         updateToast.dismiss()
         clipboard.tearDown()
         keepAwake.releaseAssertion()
@@ -156,6 +169,10 @@ final class OrbitAppModel: ObservableObject {
     }
 
     func showReleaseNotes() {
+        if case .updateAvailable(let notice) = updateService.checkState {
+            updateToast.showReleaseNotes(for: notice)
+            return
+        }
         let notes = OrbitReleaseHistory.current(version: hostInfo.appVersion)
         updateToast.showReleaseNotes(notes: notes)
     }
@@ -210,6 +227,7 @@ final class OrbitAppModel: ObservableObject {
         }
         switcherOverlay.updateConfig(config)
         hotkeyService.configure(with: config)
+        reconfigureSecondaryHotkeys()
         hotkeyStatus = hotkeyService.hotkeyStatus
         commandTabStatus = hotkeyService.commandTabStatus
         switcherOverlay.updateCarbonHotkeyState(
@@ -224,21 +242,101 @@ final class OrbitAppModel: ObservableObject {
         if let encoded = config.encodedString() {
             preferences.set(encoded, forKey: OrbitPreferenceKey.windowManagementConfiguration)
         }
+        reconfigureSecondaryHotkeys()
+    }
+
+    func updateClipboardConfig(_ config: ClipboardConfiguration) {
+        clipboard.updateConfig(config)
+        reconfigureSecondaryHotkeys()
+    }
+
+    func reconfigureSecondaryHotkeys() {
+        hotkeyService.configureWindowManagementHotkeys(
+            with: windowMgmtConfig,
+            switcherConfig: switcherConfig,
+            quickPasteConfig: clipboard.config
+        )
+        hotkeyService.configureQuickPasteHotkey(
+            clipboardConfig: clipboard.config,
+            windowMgmtConfig: windowMgmtConfig,
+            switcherConfig: switcherConfig
+        )
+        snapHotkeyStatuses = hotkeyService.snapHotkeyStatuses
+        quickPasteStatus = hotkeyService.quickPasteStatus
+    }
+
+    var lastActiveTargetAppName: String? {
+        applicationService.lastActiveNonOrbitApplication()?.localizedName
     }
 
     func snapFrontmostWindow(_ action: WindowSnapAction) {
-        guard windowMgmtConfig.enabled else { return }
-        if !WindowManagementService.applySnap(action, gap: CGFloat(windowMgmtConfig.windowGapPoints)) {
-            lastError = "Grant Accessibility permission in Privacy & Permissions to snap windows."
+        guard windowMgmtConfig.enabled else {
+            windowMgmtFeedback = "Window snapping is turned off. Enable it in Settings → Window Snapping."
+            return
         }
+        let targetApp = applicationService.lastActiveNonOrbitApplication()
+        let outcome = WindowManagementService.applySnap(
+            action,
+            targetApp: targetApp,
+            gap: CGFloat(windowMgmtConfig.windowGapPoints)
+        )
+        applyWindowMgmtFeedback(outcome, actionLabel: action.rawValue, targetName: targetApp?.localizedName)
     }
 
     func applyWindowLayout(_ layout: WindowLayoutPreset) {
-        guard windowMgmtConfig.enabled else { return }
+        guard windowMgmtConfig.enabled else {
+            windowMgmtFeedback = "Window snapping is turned off. Enable it in Settings → Window Snapping."
+            return
+        }
         refreshWindows()
-        let count = WindowManagementService.applyLayout(layout, windows: discoveredWindows, gap: CGFloat(windowMgmtConfig.windowGapPoints))
-        if count == 0 && !permissions.accessibility.isGranted {
-            lastError = "Grant Accessibility permission in Privacy & Permissions to apply window layouts."
+        let targetApp = applicationService.lastActiveNonOrbitApplication()
+        let outcome = WindowManagementService.applyLayout(
+            layout,
+            targetApp: targetApp,
+            windows: discoveredWindows,
+            gap: CGFloat(windowMgmtConfig.windowGapPoints)
+        )
+        applyWindowMgmtFeedback(outcome, actionLabel: layout.name, targetName: targetApp?.localizedName)
+    }
+
+    func setSnapHotkeysSuspended(_ suspended: Bool) {
+        hotkeyService.setSnapHotkeysSuspended(
+            suspended,
+            windowMgmtConfig: windowMgmtConfig,
+            switcherConfig: switcherConfig
+        )
+        if !suspended {
+            reconfigureSecondaryHotkeys()
+        }
+    }
+
+    private func applyWindowMgmtFeedback(_ outcome: WindowManagementOutcome, actionLabel: String, targetName: String?) {
+        switch outcome {
+        case .applied(let count):
+            windowMgmtFeedback = nil
+            OrbitLogger.switcher.info("Window management applied \(actionLabel, privacy: .public) to \(count) window(s) in \(targetName ?? "unknown", privacy: .public)")
+        case .disabled:
+            windowMgmtFeedback = "Window snapping is turned off. Enable it in Settings → Window Snapping."
+            OrbitLogger.switcher.warning("Window management ignored \(actionLabel, privacy: .public): disabled")
+        case .requiresAccessibility:
+            permissions = PermissionCheckService.currentSnapshot()
+            windowMgmtFeedback = "Grant Accessibility permission in System Settings to move or snap windows."
+            OrbitLogger.switcher.warning("Window management failed \(actionLabel, privacy: .public): Accessibility not granted")
+        case .noTargetApp:
+            windowMgmtFeedback = "Switch to another app first so Orbit knows which window to snap."
+            OrbitLogger.switcher.warning("Window management failed \(actionLabel, privacy: .public): no target app")
+        case .noFocusedWindow:
+            let appLabel = targetName ?? "the active app"
+            windowMgmtFeedback = "No movable window found in \(appLabel)."
+            OrbitLogger.switcher.warning("Window management failed \(actionLabel, privacy: .public): no focused window in \(appLabel, privacy: .public)")
+        case .noWindowsOnScreen:
+            windowMgmtFeedback = "No eligible windows were found on the target display."
+            OrbitLogger.switcher.warning("Window management failed \(actionLabel, privacy: .public): no eligible windows on display")
+        case .unmatchedWindows(let skipped):
+            windowMgmtFeedback = skipped == 1
+                ? "Could not match or move the target window."
+                : "Skipped \(skipped) window(s) that could not be matched safely."
+            OrbitLogger.switcher.warning("Window management failed \(actionLabel, privacy: .public): unmatched/unmovable (\(skipped))")
         }
     }
 
@@ -285,6 +383,12 @@ final class OrbitAppModel: ObservableObject {
         hotkeyService.onHotkeyCycle = { [weak self] backwards, triggerModifier in
             self?.switcherOverlay.cycleFromHotkey(backwards: backwards, triggerModifier: triggerModifier)
         }
+        hotkeyService.onWindowSnapHotkey = { [weak self] action in
+            self?.snapFrontmostWindow(action)
+        }
+        hotkeyService.onQuickPasteHotkey = { [weak self] in
+            self?.quickPasteOverlay.toggle()
+        }
         hotkeyService.onCommandTabCycle = { [weak self] backwards in
             self?.switcherOverlay.cycleFromHotkey(backwards: backwards, triggerModifier: .command)
         }
@@ -295,6 +399,7 @@ final class OrbitAppModel: ObservableObject {
             self?.switcherOverlay.dismiss()
         }
         hotkeyService.configure(with: switcherConfig)
+        reconfigureSecondaryHotkeys()
         hotkeyStatus = hotkeyService.hotkeyStatus
         commandTabStatus = hotkeyService.commandTabStatus
         switcherOverlay.updateCarbonHotkeyState(
@@ -305,20 +410,31 @@ final class OrbitAppModel: ObservableObject {
 
     func startDiskScan() {
         diskScanTask?.cancel()
+        let scanID = UUID()
+        activeDiskScanID = scanID
         isScanningDisk = true
         diskScanProgress = DiskScanProgress(currentCategory: .applications, scannedItems: 0, skippedRestricted: 0)
         diskScanTask = Task { [weak self] in
-            let result = await DiskAnalyzerService.scan { progress in
-                self?.diskScanProgress = progress
+            let result = await DiskAnalyzerService.scan(
+                shouldContinue: { [weak self] in
+                    !Task.isCancelled && self != nil
+                },
+                onProgress: { [weak self] progress in
+                    guard let self, self.activeDiskScanID == scanID, !Task.isCancelled else { return }
+                    self.diskScanProgress = progress
+                }
+            )
+            guard !Task.isCancelled, let self, self.activeDiskScanID == scanID else { return }
+            if let result {
+                self.diskScanResult = result
             }
-            guard !Task.isCancelled, let self else { return }
-            self.diskScanResult = result
             self.isScanningDisk = false
             self.diskScanProgress = nil
         }
     }
 
     func cancelDiskScan() {
+        activeDiskScanID = UUID()
         diskScanTask?.cancel()
         diskScanTask = nil
         isScanningDisk = false
@@ -344,6 +460,100 @@ final class OrbitAppModel: ObservableObject {
             }
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    func scanDeveloperCaches() {
+        devCacheScanTask?.cancel()
+        let scanID = UUID()
+        activeDevCacheScanID = scanID
+        isScanningDevCaches = true
+        devCacheError = nil
+        devCacheScanTask = Task { [weak self] in
+            let result = await DeveloperCacheService.scan(
+                shouldContinue: { [weak self] in
+                    !Task.isCancelled && self != nil
+                }
+            )
+            guard !Task.isCancelled, let self, self.activeDevCacheScanID == scanID else { return }
+            if let result {
+                self.devCacheResult = result
+            } else {
+                self.devCacheError = "Developer cache scan was cancelled before finishing."
+            }
+            self.isScanningDevCaches = false
+        }
+    }
+
+    func cancelDeveloperCacheScan() {
+        activeDevCacheScanID = UUID()
+        devCacheScanTask?.cancel()
+        devCacheScanTask = nil
+        isScanningDevCaches = false
+    }
+
+    func trashDeveloperCacheItems(_ itemsByKind: [DeveloperCacheKind: [DeveloperCacheChild]]) {
+        guard !itemsByKind.isEmpty else { return }
+        var totalMoved = 0
+        var totalFailed: [DeveloperCacheTrashFailure] = []
+        var blockedMessages: [String] = []
+        var movedPaths = Set<String>()
+
+        for kind in DeveloperCacheKind.allCases {
+            guard let items = itemsByKind[kind], !items.isEmpty else { continue }
+            let outcome = DeveloperCacheService.moveToTrash(items: items, kind: kind)
+            if let blocked = outcome.blockedReason {
+                blockedMessages.append(blocked)
+                continue
+            }
+            totalMoved += outcome.movedCount
+            totalFailed.append(contentsOf: outcome.failed)
+            let movedNamesSet = Set(outcome.movedNames)
+            for item in items where movedNamesSet.contains(item.name) {
+                movedPaths.insert(item.path)
+            }
+        }
+
+        lastDevCacheCleanupFailures = totalFailed
+
+        if let existing = devCacheResult, !movedPaths.isEmpty {
+            let updatedCaches = existing.caches.map { summary -> DeveloperCacheSummary in
+                let remaining = summary.children.filter { !movedPaths.contains($0.path) }
+                let bytes = remaining.reduce(UInt64(0)) { $0 &+ $1.sizeBytes }
+                return DeveloperCacheSummary(
+                    kind: summary.kind,
+                    rootPath: summary.rootPath,
+                    status: summary.status,
+                    children: remaining,
+                    totalBytes: bytes,
+                    isPartial: summary.isPartial,
+                    runningToolName: summary.runningToolName
+                )
+            }
+            devCacheResult = DeveloperCacheScanResult(
+                caches: updatedCaches,
+                docker: existing.docker
+            )
+        }
+
+        if totalMoved > 0 {
+            let suffix = totalFailed.isEmpty
+                ? "(\(totalMoved) \(totalMoved == 1 ? "item" : "items"))."
+                : "(\(totalMoved) moved, \(totalFailed.count) failed)."
+            devCacheNotice = "\(DeveloperCacheCopy.movedToTrashMessage) \(suffix)"
+        } else {
+            devCacheNotice = nil
+        }
+
+        if !blockedMessages.isEmpty || !totalFailed.isEmpty {
+            var parts = blockedMessages
+            if !totalFailed.isEmpty {
+                let firstReason = totalFailed[0].reason
+                parts.append("Could not move \(totalFailed.count) \(totalFailed.count == 1 ? "item" : "items") to Trash: \(firstReason)")
+            }
+            devCacheError = parts.joined(separator: "\n")
+        } else {
+            devCacheError = nil
         }
     }
 
@@ -459,6 +669,10 @@ final class OrbitAppModel: ObservableObject {
         guard historyRetention != policy else { return }
         historyRetention = policy
         preferences.set(policy.rawValue, forKey: OrbitPreferenceKey.historyRetention)
+        if !selectedHistoryRange.isSupported(by: policy) {
+            selectedHistoryRange = HistoryRange.allCases.last(where: { $0.isSupported(by: policy) }) ?? .fiveMinutes
+            preferences.set(selectedHistoryRange.rawValue, forKey: OrbitPreferenceKey.historyRange)
+        }
         Task { [weak self, historyStore] in
             await historyStore.updateRetention(policy)
             guard let self else { return }
@@ -484,14 +698,19 @@ final class OrbitAppModel: ObservableObject {
     }
 
     func refreshPermissions() {
-        permissions = PermissionCheckService.currentSnapshot()
-        hotkeyService.configure(with: switcherConfig)
-        hotkeyStatus = hotkeyService.hotkeyStatus
-        commandTabStatus = hotkeyService.commandTabStatus
-        switcherOverlay.updateCarbonHotkeyState(
-            forwardActive: hotkeyService.isForwardCarbonActive,
-            backwardActive: hotkeyService.backwardHotkeyActive
-        )
+        let latest = PermissionCheckService.currentSnapshot()
+        let changed = (latest.accessibility != permissions.accessibility) || (latest.screenRecording != permissions.screenRecording)
+        permissions = latest
+        if changed {
+            hotkeyService.configure(with: switcherConfig)
+            reconfigureSecondaryHotkeys()
+            hotkeyStatus = hotkeyService.hotkeyStatus
+            commandTabStatus = hotkeyService.commandTabStatus
+            switcherOverlay.updateCarbonHotkeyState(
+                forwardActive: hotkeyService.isForwardCarbonActive,
+                backwardActive: hotkeyService.backwardHotkeyActive
+            )
+        }
         if permissions.screenRecording.isGranted && switcherConfig.showWindowThumbnails {
             switcherOverlay.warmThumbnailsInBackground()
         }
@@ -579,7 +798,7 @@ final class OrbitAppModel: ObservableObject {
             return OrbitMenuBarRenderer.Entry(symbolName: widget.symbol, valueText: text)
         case .battery:
             guard let frac = snapshot.battery.chargeFraction else { return nil }
-            let val = OrbitFormat.percent(frac)
+            let val = menuBarConfig.showBatteryPercentage ? OrbitFormat.percent(frac) : ""
             return OrbitMenuBarRenderer.Entry(
                 symbolName: snapshot.battery.chargingState == .charging ? "battery.100percent.bolt" : widget.symbol,
                 valueText: val
