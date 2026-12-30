@@ -47,19 +47,19 @@
 
 ## 2. Files Changed
 
-- **[DiskModels.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/DiskModels.swift)** — `isPartialSize`, `isPartial`, `uniqueTotalBytes`.
-- **[DiskScannerCore.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/DiskScannerCore.swift)** *(new)* — pure recursive scanner with hidden files, symlink safety, and package boundary handling.
-- **[DiskAnalyzerService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/DiskService/DiskAnalyzerService.swift)** — detached execution, throttled progress, cancellation check, delegates to `DiskScannerCore`.
-- **[DiskAnalyzerView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/DiskAnalyzer/DiskAnalyzerView.swift)** — uses `uniqueTotalBytes` and displays `"at least X"` / `"≥ X"` for partial sizes.
-- **[MetricsHistoryStore.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Persistence/MetricsHistoryStore.swift)** — `metric_rollups_1m` (average + peak), retention & clear on rollups, `HistoryRange.isSupported(by:)`.
-- **[NetworkView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Network/NetworkView.swift)** — disables unsupported chart ranges with explanation.
-- **[ClipboardModels.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/ClipboardModels.swift)** — `imageFileName`, `imageByteCount`, `withoutInlineImageData()`, `enforceStorageCap(...)`, `isWithinExcludedGraceWindow(...)`.
-- **[ClipboardStorageEngine.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/ClipboardStorageEngine.swift)** *(new)* — `ClipboardKeyStoring`, `ClipboardCryptoBox`, single-backup migration, next-launch cleanup, corrupt backups, `clearAllData()`.
-- **[ClipboardKeychainStore.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/ClipboardService/ClipboardKeychainStore.swift)** *(new)* — Security.framework local-only Keychain store.
-- **[ClipboardMonitorService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/ClipboardService/ClipboardMonitorService.swift)** — wires engine, 1.5 s grace window, 5 MB / 200 MB cap, quit flush, skip/storage notices.
-- **[ClipboardView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Clipboard/ClipboardView.swift)** — notice/retry banner, skipped-item banner, lazy encrypted image loading, clear confirmation text.
-- **[OrbitAppModel.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitAppModel.swift)** — `activeDiskScanID` guard and `selectedHistoryRange` clamping when retention shrinks.
-- **[OrbitPhase2Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitPhase2Tests.swift)** *(new)* — 9 unit tests.
+- **[DiskModels.swift](ORBIT/Core/Monitoring/DiskModels.swift)** — `isPartialSize`, `isPartial`, `uniqueTotalBytes`.
+- **[DiskScannerCore.swift](ORBIT/Core/Monitoring/DiskScannerCore.swift)** *(new)* — pure recursive scanner with hidden files, symlink safety, and package boundary handling.
+- **[DiskAnalyzerService.swift](ORBIT/Services/DiskService/DiskAnalyzerService.swift)** — detached execution, throttled progress, cancellation check, delegates to `DiskScannerCore`.
+- **[DiskAnalyzerView.swift](ORBIT/Features/DiskAnalyzer/DiskAnalyzerView.swift)** — uses `uniqueTotalBytes` and displays `"at least X"` / `"≥ X"` for partial sizes.
+- **[MetricsHistoryStore.swift](ORBIT/Core/Persistence/MetricsHistoryStore.swift)** — `metric_rollups_1m` (average + peak), retention & clear on rollups, `HistoryRange.isSupported(by:)`.
+- **[NetworkView.swift](ORBIT/Features/Network/NetworkView.swift)** — disables unsupported chart ranges with explanation.
+- **[ClipboardModels.swift](ORBIT/Core/Monitoring/ClipboardModels.swift)** — `imageFileName`, `imageByteCount`, `withoutInlineImageData()`, `enforceStorageCap(...)`, `isWithinExcludedGraceWindow(...)`.
+- **[ClipboardStorageEngine.swift](ORBIT/Core/Monitoring/ClipboardStorageEngine.swift)** *(new)* — `ClipboardKeyStoring`, `ClipboardCryptoBox`, single-backup migration, next-launch cleanup, corrupt backups, `clearAllData()`.
+- **[ClipboardKeychainStore.swift](ORBIT/Services/ClipboardService/ClipboardKeychainStore.swift)** *(new)* — Security.framework local-only Keychain store.
+- **[ClipboardMonitorService.swift](ORBIT/Services/ClipboardService/ClipboardMonitorService.swift)** — wires engine, 1.5 s grace window, 5 MB / 200 MB cap, quit flush, skip/storage notices.
+- **[ClipboardView.swift](ORBIT/Features/Clipboard/ClipboardView.swift)** — notice/retry banner, skipped-item banner, lazy encrypted image loading, clear confirmation text.
+- **[OrbitAppModel.swift](ORBIT/App/OrbitAppModel.swift)** — `activeDiskScanID` guard and `selectedHistoryRange` clamping when retention shrinks.
+- **[OrbitPhase2Tests.swift](Tests/OrbitCoreTests/OrbitPhase2Tests.swift)** *(new)* — 9 unit tests.
 
 ---
 

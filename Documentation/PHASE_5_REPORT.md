@@ -79,17 +79,17 @@
 
 ## 3. Files Changed (Phase 5 + Follow-Ups)
 
-- **[DeveloperCacheModels.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/DeveloperCacheModels.swift)** *(new)* — allow-list, `RunningProcessDescriptor` (`KERN_PROCARGS2`), symlink/custom-location detection, safe internal broken-link check, scanner, Docker inspector, copy constants.
-- **[DeveloperCacheService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/DiskService/DeveloperCacheService.swift)** *(new)* — live `libproc` + `KERN_PROCARGS2` + `NSWorkspace` checks, detached cancellable scan, `trashItem`-only mover with pre-move re-check.
-- **[DeveloperCachesSection.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/DiskAnalyzer/DeveloperCachesSection.swift)** *(new)* — expandable cache cards, collapsed symlink summary line, default-empty selection, confirmation dialog with close-tools warning, read-only Docker card.
-- **[DiskAnalyzerView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/DiskAnalyzer/DiskAnalyzerView.swift)** — embeds `DeveloperCachesSection()` and triggers initial scan on appear.
-- **[OrbitAppModel.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitAppModel.swift)** — dev-cache state/actions + `showBatteryPercentage` handling in `menuBarEntry(for: .battery)`.
-- **[OrbitFormat.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Formatting/OrbitFormat.swift)** — `diskBytes(0)` returns `"0 KB"`.
-- **[OrbitApp.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitApp.swift)** — `.accessory` / `.regular` activation policy transitions on window close/reopen respecting `showInDock`.
-- **[MenuBarConfiguration.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Configuration/MenuBarConfiguration.swift)** — `showBatteryPercentage` with backward-compatible decoding.
-- **[MenuBarStatusController.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/MenuBarStatusController.swift)** — real cursor hit-testing (`NSEvent.mouseLocation`), deliberate `nil` miss handling, ink-bound spacing + fixed-width digits, fullscreen `collectionBehavior`, Esc & click-outside dismiss monitors.
-- **[SettingsView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Settings/SettingsView.swift)** — **Show battery percentage** toggle in **Settings → Menu Bar → Visibility & Style**.
-- **[OrbitPhase5Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitPhase5Tests.swift)** *(new)* — 12 unit tests (using a temporary fake `homeURL`, plus live `node`/`npm install`/`brew` process test).
+- **[DeveloperCacheModels.swift](ORBIT/Core/Monitoring/DeveloperCacheModels.swift)** *(new)* — allow-list, `RunningProcessDescriptor` (`KERN_PROCARGS2`), symlink/custom-location detection, safe internal broken-link check, scanner, Docker inspector, copy constants.
+- **[DeveloperCacheService.swift](ORBIT/Services/DiskService/DeveloperCacheService.swift)** *(new)* — live `libproc` + `KERN_PROCARGS2` + `NSWorkspace` checks, detached cancellable scan, `trashItem`-only mover with pre-move re-check.
+- **[DeveloperCachesSection.swift](ORBIT/Features/DiskAnalyzer/DeveloperCachesSection.swift)** *(new)* — expandable cache cards, collapsed symlink summary line, default-empty selection, confirmation dialog with close-tools warning, read-only Docker card.
+- **[DiskAnalyzerView.swift](ORBIT/Features/DiskAnalyzer/DiskAnalyzerView.swift)** — embeds `DeveloperCachesSection()` and triggers initial scan on appear.
+- **[OrbitAppModel.swift](ORBIT/App/OrbitAppModel.swift)** — dev-cache state/actions + `showBatteryPercentage` handling in `menuBarEntry(for: .battery)`.
+- **[OrbitFormat.swift](ORBIT/Core/Formatting/OrbitFormat.swift)** — `diskBytes(0)` returns `"0 KB"`.
+- **[OrbitApp.swift](ORBIT/App/OrbitApp.swift)** — `.accessory` / `.regular` activation policy transitions on window close/reopen respecting `showInDock`.
+- **[MenuBarConfiguration.swift](ORBIT/Core/Configuration/MenuBarConfiguration.swift)** — `showBatteryPercentage` with backward-compatible decoding.
+- **[MenuBarStatusController.swift](ORBIT/App/MenuBarStatusController.swift)** — real cursor hit-testing (`NSEvent.mouseLocation`), deliberate `nil` miss handling, ink-bound spacing + fixed-width digits, fullscreen `collectionBehavior`, Esc & click-outside dismiss monitors.
+- **[SettingsView.swift](ORBIT/Features/Settings/SettingsView.swift)** — **Show battery percentage** toggle in **Settings → Menu Bar → Visibility & Style**.
+- **[OrbitPhase5Tests.swift](Tests/OrbitCoreTests/OrbitPhase5Tests.swift)** *(new)* — 12 unit tests (using a temporary fake `homeURL`, plus live `node`/`npm install`/`brew` process test).
 
 ---
 
@@ -109,7 +109,7 @@
   - `testSymlinkedDirectChildMarkedUnsupportedAndUnselectable` (internal valid, internal broken, external `nil`)
   - `testSymlinkedRootAndAncestorReportUnsupportedAndBlockTrash`
 - **Static safety checks:** Confirmed zero `removeItem`, zero Trash-emptying calls, zero `"freed"` claims in user-facing copy, and zero leftover `orbit-menubar-debug` / `orbitMenuBarDebugLog` references.
-- **Release build & install (`zsh Scripts/build-app.sh`):** Latest build succeeded (`27.78s`, zero warnings), signed with `Apple Development: yuvrajkap22@gmail.com (49VX3VVX9N)` (`TeamIdentifier=7ZT864LD8M`, `Identifier=com.orbit.utility`), old `/Applications/ORBIT.app` moved to `~/.Trash/`, installed via `ditto`, verified with `codesign --verify --deep --strict`, launched (`PID 48793`).
+- **Release build & install (`zsh Scripts/build-app.sh`):** Latest build succeeded (`27.78s`, zero warnings), signed with `Apple Development certificate` (`TeamIdentifier=<local>`, `Identifier=com.orbit.utility`), old `/Applications/ORBIT.app` moved to `~/.Trash/`, installed via `ditto`, verified with `codesign --verify --deep --strict`, launched (`PID 48793`).
 - **Live process snapshot (`ps`):** `PID 48793` observed at **`0.0%` CPU**, **`148,896 KB` (~145.4 MB) RSS**. *(Close to the `150 MB` Phase 6 budget — flagged for Phase 6 profiling.)*
 
 ---

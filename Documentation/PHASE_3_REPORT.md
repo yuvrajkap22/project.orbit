@@ -41,19 +41,19 @@
 
 ## 2. Files Changed
 
-- **[OrbitColors.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/DesignSystem/Colors/OrbitColors.swift)** — Added `cpu`, `ram`, `download`, `upload` dual-appearance tokens.
-- **[OrbitTypography.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/DesignSystem/Typography/OrbitTypography.swift)** — 7 canonical whole-number styles + `OrbitIconScale`.
-- **[OrbitTheme.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/DesignSystem/Themes/OrbitTheme.swift)** — Shared `OrbitMotion.resolve(...)` helper.
-- **[OrbitCharts.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/DesignSystem/Charts/OrbitCharts.swift)** — `OrbitChartPoint`, `.monotone`, peak bands/dashed lines, time/unit axes.
-- **[MetricsHistoryStore.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Persistence/MetricsHistoryStore.swift)** — `memoryUsedPeakBytes`, `mem_used_peak` SQL read, bucketed max-preserving downsampling.
-- **[OverviewView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Overview/OverviewView.swift)** — Single proportional storage bar, `.monotone` CPU/RAM chart with `%` axis, `cpu`/`ram`/`download`/`upload` colors, labeled session peak, fixed `"Nominal"` wrap.
-- **[NetworkView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Network/NetworkView.swift)** — `.monotone` chart with Download/Upload peak bands/dashed lines, time/rate axes, peak legend.
-- **[SystemMonitorView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/SystemMonitoring/SystemMonitorView.swift)** — Shortened `"Memory used"` label to eliminate truncation.
-- **[MenuBarPopoverView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/MenuBarPopoverView.swift)** — Unified `cpu`, `ram`, `download`, `upload` color tokens.
-- **[SettingsView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Settings/SettingsView.swift)** — Removed `Battery Charge Limiter` and `Pro · Soon` layouts badge.
-- **[WindowSwitcherView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/WindowSwitcher/WindowSwitcherView.swift)** — Deleted (unused, 0 references).
-- **[DESIGN.md](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/DESIGN.md)** — Updated UI contracts, colors, typography, and chart spec.
-- **[OrbitPhase3Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitPhase3Tests.swift)** *(new)* — 2 tests covering raw-bucket max-preserving downsampling (including memory peaks) and SQLite `memoryUsedPeakBytes` rollup queries.
+- **[OrbitColors.swift](ORBIT/DesignSystem/Colors/OrbitColors.swift)** — Added `cpu`, `ram`, `download`, `upload` dual-appearance tokens.
+- **[OrbitTypography.swift](ORBIT/DesignSystem/Typography/OrbitTypography.swift)** — 7 canonical whole-number styles + `OrbitIconScale`.
+- **[OrbitTheme.swift](ORBIT/DesignSystem/Themes/OrbitTheme.swift)** — Shared `OrbitMotion.resolve(...)` helper.
+- **[OrbitCharts.swift](ORBIT/DesignSystem/Charts/OrbitCharts.swift)** — `OrbitChartPoint`, `.monotone`, peak bands/dashed lines, time/unit axes.
+- **[MetricsHistoryStore.swift](ORBIT/Core/Persistence/MetricsHistoryStore.swift)** — `memoryUsedPeakBytes`, `mem_used_peak` SQL read, bucketed max-preserving downsampling.
+- **[OverviewView.swift](ORBIT/Features/Overview/OverviewView.swift)** — Single proportional storage bar, `.monotone` CPU/RAM chart with `%` axis, `cpu`/`ram`/`download`/`upload` colors, labeled session peak, fixed `"Nominal"` wrap.
+- **[NetworkView.swift](ORBIT/Features/Network/NetworkView.swift)** — `.monotone` chart with Download/Upload peak bands/dashed lines, time/rate axes, peak legend.
+- **[SystemMonitorView.swift](ORBIT/Features/SystemMonitoring/SystemMonitorView.swift)** — Shortened `"Memory used"` label to eliminate truncation.
+- **[MenuBarPopoverView.swift](ORBIT/App/MenuBarPopoverView.swift)** — Unified `cpu`, `ram`, `download`, `upload` color tokens.
+- **[SettingsView.swift](ORBIT/Features/Settings/SettingsView.swift)** — Removed `Battery Charge Limiter` and `Pro · Soon` layouts badge.
+- **[WindowSwitcherView.swift](ORBIT/Features/WindowSwitcher/WindowSwitcherView.swift)** — Deleted (unused, 0 references).
+- **[DESIGN.md](DESIGN.md)** — Updated UI contracts, colors, typography, and chart spec.
+- **[OrbitPhase3Tests.swift](Tests/OrbitCoreTests/OrbitPhase3Tests.swift)** *(new)* — 2 tests covering raw-bucket max-preserving downsampling (including memory peaks) and SQLite `memoryUsedPeakBytes` rollup queries.
 
 ---
 

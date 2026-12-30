@@ -2,6 +2,14 @@
 
 All notable releases for **Orbit** (native Apple Silicon macOS utility).
 
+## v1.2.0 — 2026-12-30
+First complete free release combining Phases 1–6 (zero accounts, paywalls, or telemetry).
+- **Window Switcher (`⌥ Tab`):** Includes Orbit while its main window is open (excluded when closed), adds mouse **hover-to-select** without scroll jumps, and adds **`⌥ Q`** to quit the selected/hovered app (or close window in Windows mode).
+- **Onboarding & single-window launch:** Removed the duplicate standalone `"Orbit Settings"` window (`com_apple_SwiftUI_Settings_window`), fixed first-launch Onboarding so it always appears strictly alone until **Let's Go**, and wired Release Notes window close to Dock activation policy.
+- **Permissions UX:** Added **Grant Access** buttons in **Settings → Privacy → System Permissions** opening the matching Accessibility or Screen Recording pane directly.
+- **Release hardening & verification:** Switched to one consistent self-signed certificate (**`Orbit Code Signing`**) with strict `--release` builds (fails instead of falling back to ad-hoc), generated **`ORBIT.dmg.sha256`** for every DMG, added HTTPS GitHub Releases URL + SHA-256 validation/display in the in-app updater, removed `xattr -cr` in favor of **Privacy & Security → Open Anyway**, and added GitHub Actions CI (`macos-15`).
+- **Performance (1-hour idle soak on Apple M2, window & popover closed):** **`0.87%` average CPU**, **`107.55 MB` maximum RSS** (`83 / 83` tests passing).
+
 ## v1.1.12 — 2026-12-30
 - **Developer Cache Cleanup (`Storage → Developer Caches`):** Added allow-listed cleanup for **Xcode DerivedData**, **npm Cache**, and **Homebrew Cache** (direct children only, default nothing selected, per-cache **Select all**, confirmation dialog listing item names, total size, and a warning to close tools first).
 - **Real running-process detection (`KERN_PROCARGS2`):** Inspects executable paths and `argv` alongside `proc_name` / `NSWorkspace` to detect live `npm` (Node rewriting `argv[0]`) and `brew` (bash wrapper + portable Ruby) without falsely blocking unrelated Node/Electron apps, bash scripts, or Ruby scripts; re-checks immediately before Trash.

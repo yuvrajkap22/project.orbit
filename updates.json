@@ -1,11 +1,16 @@
 {
-  "version": "1.1.7",
-  "headline": "Orbit v1.1.7 — Free Today, Pro Coming Soon",
+  "version": "1.2.0",
+  "build": "13",
+  "headline": "Orbit v1.2.0 — Free Release with Polished Switching, Cache Cleanup & Hardening",
   "releaseNotes": [
-    "Orbit is now framed clearly as free today with no accounts, paywalls, or inactive license buttons",
-    "Updated Settings → License to preview upcoming one-time Orbit Pro features as Coming soon",
-    "Updated in-app Release Notes fallback and added free-install Gatekeeper guidance in README"
+    "Unified ⌥ Tab switcher now shows Orbit when open, supports mouse hover-to-select, and adds ⌥ Q to quit or close windows",
+    "Developer Cache cleanup (Xcode DerivedData, npm Cache, Homebrew Cache) with KERN_PROCARGS2 process checks, collapsed Homebrew shortcuts, and read-only Docker usage",
+    "Quick-Paste Clipboard (⌃ ⌥ V) with AES-256-GCM Keychain encryption and Accessibility-aware auto-paste fallback",
+    "Fixed menu bar click routing, equal ink-aligned spacing with fixed-width digits, Hide battery percentage option, fullscreen popover, and Esc/outside-click dismissal",
+    "Switches out of Dock and ⌘ Tab when the last window closes; removed duplicate Settings window; solo first-launch Onboarding; Grant Access buttons in Settings → Privacy",
+    "Self-signed release builds (Orbit Code Signing) with SHA-256 checksum verification (1-hr idle soak: 0.87% avg CPU, 107.55 MB max RSS)"
   ],
-  "publishedAt": "2026-12-29",
-  "downloadURL": "https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg"
+  "publishedAt": "2026-12-30",
+  "downloadURL": "https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg",
+  "sha256": "6d2aeb7369dd232b87c19ea750bea6bf2d1d8ab2e92b62d61746c2ac47ad7548"
 }

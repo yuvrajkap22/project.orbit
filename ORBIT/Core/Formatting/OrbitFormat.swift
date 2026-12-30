@@ -8,7 +8,8 @@ public enum OrbitFormat {
     }
 
     public static func memoryBytes(_ bytes: UInt64) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .memory)
+        if bytes == 0 { return "0 KB" }
+        return ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .memory)
     }
 
     /// Decimal (base-10) storage formatting matching macOS Finder & Storage Settings.

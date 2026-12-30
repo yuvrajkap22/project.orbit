@@ -3,7 +3,7 @@
 **Date:** 2026-12-29  
 **Target:** Native Apple Silicon macOS utility (`arm64`, macOS 14+, Swift 6, zero third-party deps)  
 **Test Environment:** Apple M2 (8-core), 16 GB RAM, macOS 27.3 (Build 26C62), Raycast running (`PID 38542`)  
-**Status:** Implemented, unit-tested, built, signed (`Apple Development: yuvrajkap22@gmail.com (49VX3VVX9N)`), and installed to `/Applications/ORBIT.app`. Ready for final user hotkey verification and Phase 2 handoff.
+**Status:** Implemented, unit-tested, built, signed (`Apple Development certificate`), and installed to `/Applications/ORBIT.app`. Ready for final user hotkey verification and Phase 2 handoff.
 
 ---
 
@@ -24,15 +24,15 @@
 
 ## 2. Files Changed
 
-- **[WindowManagementConfiguration.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Configuration/WindowManagementConfiguration.swift)** — `WindowSnapHotkeyBinding`, `WindowManagementOutcome`, backward-compatible JSON migration (`hotkeysEnabled`, `snapHotkeys`), conflict helpers, and pure `WindowSnapMath` geometry/matching helpers.
-- **[RunningApplicationService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/WindowDiscoveryService/RunningApplicationService.swift)** — Tracks `lastActiveNonOrbitPID` from existing `NSWorkspace.didActivateApplicationNotification` observer; adds `lastActiveNonOrbitApplication()`.
-- **[WindowManagementService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/WindowManagementService/WindowManagementService.swift)** — Typed outcomes, strict AX matching, multi-monitor filtering, triggers `WindowSnapPreviewOverlay` on success.
-- **[WindowSnapPreviewOverlay.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/WindowManagementService/WindowSnapPreviewOverlay.swift)** *(new)* — Click-through floating `NSWindow` preview with spring/cubic-bezier animation honoring `Reduce Motion` and `OrbitAnimationSpeed`.
-- **[GlobalHotkeyService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/HotkeyService/GlobalHotkeyService.swift)** — Shared Carbon handler (`'ORBT'` + `'ORBS'`), `SnapHotkeyStatus`, signature deduplication, suspension while recording, and `OSLog` fire logging (`Carbon snap hotkey fired: ...`).
-- **[OrbitAppModel.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitAppModel.swift)** — `snapHotkeyStatuses`, `windowMgmtFeedback`, `lastActiveTargetAppName`, `setSnapHotkeysSuspended(_:)`, outcome logging to `OrbitLogger.switcher`, and guarded `refreshPermissions()`.
-- **[MenuBarPopoverView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/MenuBarPopoverView.swift)** — Inline **Window Snap** drawer (mutually exclusive with Clipboard drawer), animated `MenuBarSnapTileButton`, `Applied` pill animation, Accessibility prompt button, target app badge.
-- **[SettingsView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Settings/SettingsView.swift)** — Accessibility row + Open Settings button, live target app display, dismissible feedback banner, global snap hotkeys toggle, `QuickSnapTileButton` animations, `SnapHotkeyRecorderButton` (Esc cancels, Delete clears, suspends active snap hotkeys), conflict pills, Reset Defaults, real **Shortcuts** tab statuses.
-- **[OrbitMilestone6Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitMilestone6Tests.swift)** — 5 new unit tests.
+- **[WindowManagementConfiguration.swift](ORBIT/Core/Configuration/WindowManagementConfiguration.swift)** — `WindowSnapHotkeyBinding`, `WindowManagementOutcome`, backward-compatible JSON migration (`hotkeysEnabled`, `snapHotkeys`), conflict helpers, and pure `WindowSnapMath` geometry/matching helpers.
+- **[RunningApplicationService.swift](ORBIT/Services/WindowDiscoveryService/RunningApplicationService.swift)** — Tracks `lastActiveNonOrbitPID` from existing `NSWorkspace.didActivateApplicationNotification` observer; adds `lastActiveNonOrbitApplication()`.
+- **[WindowManagementService.swift](ORBIT/Services/WindowManagementService/WindowManagementService.swift)** — Typed outcomes, strict AX matching, multi-monitor filtering, triggers `WindowSnapPreviewOverlay` on success.
+- **[WindowSnapPreviewOverlay.swift](ORBIT/Services/WindowManagementService/WindowSnapPreviewOverlay.swift)** *(new)* — Click-through floating `NSWindow` preview with spring/cubic-bezier animation honoring `Reduce Motion` and `OrbitAnimationSpeed`.
+- **[GlobalHotkeyService.swift](ORBIT/Services/HotkeyService/GlobalHotkeyService.swift)** — Shared Carbon handler (`'ORBT'` + `'ORBS'`), `SnapHotkeyStatus`, signature deduplication, suspension while recording, and `OSLog` fire logging (`Carbon snap hotkey fired: ...`).
+- **[OrbitAppModel.swift](ORBIT/App/OrbitAppModel.swift)** — `snapHotkeyStatuses`, `windowMgmtFeedback`, `lastActiveTargetAppName`, `setSnapHotkeysSuspended(_:)`, outcome logging to `OrbitLogger.switcher`, and guarded `refreshPermissions()`.
+- **[MenuBarPopoverView.swift](ORBIT/App/MenuBarPopoverView.swift)** — Inline **Window Snap** drawer (mutually exclusive with Clipboard drawer), animated `MenuBarSnapTileButton`, `Applied` pill animation, Accessibility prompt button, target app badge.
+- **[SettingsView.swift](ORBIT/Features/Settings/SettingsView.swift)** — Accessibility row + Open Settings button, live target app display, dismissible feedback banner, global snap hotkeys toggle, `QuickSnapTileButton` animations, `SnapHotkeyRecorderButton` (Esc cancels, Delete clears, suspends active snap hotkeys), conflict pills, Reset Defaults, real **Shortcuts** tab statuses.
+- **[OrbitMilestone6Tests.swift](Tests/OrbitCoreTests/OrbitMilestone6Tests.swift)** — 5 new unit tests.
 
 *(Note: pre-existing unrelated local modifications in `Scripts/build-dmg.sh` to hide `.background`/`.fseventsd` in the DMG were left untouched.)*
 
@@ -46,7 +46,7 @@
   - `testMatchWindowIndexNeverFallsBackToFirstWindow`
   - `testWindowsOnScreenFiltersToTargetDisplayAndExcludesOrbit`
   - `testWindowManagementConfigMigratesLegacyJSONAndDetectsHotkeyConflicts`
-- **`Scripts/build-app.sh`:** Release `arm64` build succeeded, signed with `Apple Development: yuvrajkap22@gmail.com (49VX3VVX9N)`, `codesign --verify --deep --strict` passed, installed to `/Applications/ORBIT.app`.
+- **`Scripts/build-app.sh`:** Release `arm64` build succeeded, signed with `Apple Development certificate`, `codesign --verify --deep --strict` passed, installed to `/Applications/ORBIT.app`.
 
 ---
 

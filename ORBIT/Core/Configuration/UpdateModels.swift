@@ -139,14 +139,14 @@ public enum OrbitReleaseHistory {
         OrbitReleaseNotes(
             version: version,
             dateLabel: "30 December 2026",
-            headline: "Developer Cache Cleanup, Dock hiding, and menu bar fixes.",
+            headline: "Orbit v1.2.0 — free release with polished switching, cache cleanup, and release hardening.",
             highlights: [
-                "Added Developer Cache cleanup (Xcode DerivedData, npm Cache, Homebrew Cache) with direct-child-only Trash safety, close-tools warning, and read-only Docker disk usage.",
-                "Added KERN_PROCARGS2 process inspection for real npm and brew commands without falsely blocking unrelated Node apps.",
-                "Collapsed Homebrew shortcuts into one summary line with safe internal broken-link counts.",
-                "Switches Orbit out of the Dock and ⌘ Tab when the last window closes while keeping menu bar, hotkeys, and Quick-Paste active.",
-                "Fixed menu bar CPU/RAM/Battery click routing, equal ink-aligned spacing with fixed-width digits, Hide battery percentage setting, fullscreen popover support, and Esc/outside-click dismissal.",
-                "Fixed byte formatting to show “0 KB” instead of “Zero KB”."
+                "Unified ⌥ Tab switcher now shows Orbit when open, supports mouse hover-to-select, and adds ⌥ Q to quit or close windows.",
+                "Developer Cache cleanup (Xcode DerivedData, npm Cache, Homebrew Cache) with KERN_PROCARGS2 process checks, collapsed Homebrew shortcuts, and read-only Docker usage.",
+                "Quick-Paste Clipboard (⌃ ⌥ V) with AES-256-GCM Keychain encryption and Accessibility-aware auto-paste fallback.",
+                "Fixed menu bar click routing, equal ink-aligned spacing with fixed-width digits, Hide battery percentage option, fullscreen popover, and Esc/outside-click dismissal.",
+                "Switches out of Dock and ⌘ Tab when the last window closes; removed duplicate Settings window; solo first-launch Onboarding; Grant Access buttons in Settings → Privacy.",
+                "Self-signed release builds with SHA-256 checksum verification in Release Notes (1-hr idle soak: 0.87% avg CPU, 107.55 MB max RSS)."
             ]
         )
     }

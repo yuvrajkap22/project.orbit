@@ -27,11 +27,7 @@
 ## Images
 
 <p align="center">
-  <img src="Documentation/assets/overview.png" alt="Orbit Overview Dashboard" width="100%" />
-</p>
-
-<p align="center">
-  <img src="Documentation/assets/network.png" alt="Orbit Network Monitor" width="100%" />
+  <img src="Documentation/assets/overview.png" alt="Orbit Overview Dashboard (v1.2.0)" width="100%" />
 </p>
 
 <p align="center">

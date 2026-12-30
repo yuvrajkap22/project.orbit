@@ -34,22 +34,22 @@
 
 ## 2. Files Changed
 
-- **[ClipboardModels.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Monitoring/ClipboardModels.swift)** — `quickPasteEnabled`, `quickPasteHotkey` (`⌃ ⌥ V` default + backward-compatible decoding), `ClipboardQuickPasteLogic.moveSelection`.
-- **[GlobalHotkeyService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/HotkeyService/GlobalHotkeyService.swift)** — `'ORBC'` Quick-Paste hotkey, bidirectional conflict checks, suspension, `OSLog` fire logging.
-- **[ClipboardMonitorService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/ClipboardService/ClipboardMonitorService.swift)** — `thumbnailCache` (`<= 60` in-memory), `requestThumbnail(for:)`, cache clearing on delete / `Clear Everything`.
-- **[QuickPasteOverlayController.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Clipboard/QuickPasteOverlayController.swift)** *(new)* — non-activating keyable panel, target capture, safe `⌘ V` / copy-only notices.
-- **[QuickPasteOverlayView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Clipboard/QuickPasteOverlayView.swift)** *(new)* — search, pinned-first rows, lazy thumbnails, empty/error states, AX button, Light/Dark support.
-- **[ClipboardView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Clipboard/ClipboardView.swift)** — switched thumbnails to async in-memory `thumbnailCache`.
-- **[OrbitAppModel.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitAppModel.swift)** — `quickPasteOverlay`, `quickPasteStatus`, `reconfigureSecondaryHotkeys()`.
-- **[SettingsView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Settings/SettingsView.swift)** — `.conflictWithQuickPaste` pill + live Quick-Paste row in **Settings → Shortcuts**.
-- **[OrbitPhase4Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitPhase4Tests.swift)** *(new)* — 4 unit tests.
+- **[ClipboardModels.swift](ORBIT/Core/Monitoring/ClipboardModels.swift)** — `quickPasteEnabled`, `quickPasteHotkey` (`⌃ ⌥ V` default + backward-compatible decoding), `ClipboardQuickPasteLogic.moveSelection`.
+- **[GlobalHotkeyService.swift](ORBIT/Services/HotkeyService/GlobalHotkeyService.swift)** — `'ORBC'` Quick-Paste hotkey, bidirectional conflict checks, suspension, `OSLog` fire logging.
+- **[ClipboardMonitorService.swift](ORBIT/Services/ClipboardService/ClipboardMonitorService.swift)** — `thumbnailCache` (`<= 60` in-memory), `requestThumbnail(for:)`, cache clearing on delete / `Clear Everything`.
+- **[QuickPasteOverlayController.swift](ORBIT/Features/Clipboard/QuickPasteOverlayController.swift)** *(new)* — non-activating keyable panel, target capture, safe `⌘ V` / copy-only notices.
+- **[QuickPasteOverlayView.swift](ORBIT/Features/Clipboard/QuickPasteOverlayView.swift)** *(new)* — search, pinned-first rows, lazy thumbnails, empty/error states, AX button, Light/Dark support.
+- **[ClipboardView.swift](ORBIT/Features/Clipboard/ClipboardView.swift)** — switched thumbnails to async in-memory `thumbnailCache`.
+- **[OrbitAppModel.swift](ORBIT/App/OrbitAppModel.swift)** — `quickPasteOverlay`, `quickPasteStatus`, `reconfigureSecondaryHotkeys()`.
+- **[SettingsView.swift](ORBIT/Features/Settings/SettingsView.swift)** — `.conflictWithQuickPaste` pill + live Quick-Paste row in **Settings → Shortcuts**.
+- **[OrbitPhase4Tests.swift](Tests/OrbitCoreTests/OrbitPhase4Tests.swift)** *(new)* — 4 unit tests.
 
 ---
 
 ## 3. Automated & Live Verification
 
 - **`swift test`:** **67 / 67 passed** (`0` failures, `0.031s`), including 4 new tests in `OrbitPhase4Tests`.
-- **`Scripts/build-app.sh`:** Release `arm64` build succeeded (`33.82s`, zero warnings), signed with `Apple Development: yuvrajkap22@gmail.com (49VX3VVX9N)`, old app moved to `~/.Trash/`, installed to `/Applications/ORBIT.app` (`INSTALL OK`).
+- **`Scripts/build-app.sh`:** Release `arm64` build succeeded (`33.82s`, zero warnings), signed with `Apple Development certificate`, old app moved to `~/.Trash/`, installed to `/Applications/ORBIT.app` (`INSTALL OK`).
 - **Live `OSLog`:** All 7 Carbon hotkeys registered once cleanly with `noErr`:
   - `⌥ Tab`, `⌃ ⌥ ←`, `⌃ ⌥ →`, `⌃ ⌥ ↑`, `⌃ ⌥ ↓`, `⌃ ⌥ ↩`, **`⌃ ⌥ V`**.
 

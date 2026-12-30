@@ -44,8 +44,8 @@ final class OrbitPhase6Tests: XCTestCase {
     }
 
     func testReleaseHistoryReflectsCurrentVersionNotes() {
-        let notes = OrbitReleaseHistory.current(version: "1.1.12")
-        XCTAssertEqual(notes.version, "1.1.12")
-        XCTAssertTrue(notes.headline.localizedCaseInsensitiveContains("Developer Cache Cleanup"))
+        let notes = OrbitReleaseHistory.current(version: "1.2.0")
+        XCTAssertEqual(notes.version, "1.2.0")
+        XCTAssertTrue(notes.headline.localizedCaseInsensitiveContains("v1.2.0"))
     }
 }

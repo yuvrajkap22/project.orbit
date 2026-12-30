@@ -23,25 +23,25 @@
      - `https://github.com/yuvrajkap22/project.orbit`
      - `https://raw.githubusercontent.com/yuvrajkap22/project.orbit/main/updates.json`
      - `https://github.com/yuvrajkap22/project.orbit/releases/latest/download/ORBIT.dmg`
-   - Added `OrbitUpdateValidator` in [UpdateModels.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Core/Configuration/UpdateModels.swift):
+   - Added `OrbitUpdateValidator` in [UpdateModels.swift](ORBIT/Core/Configuration/UpdateModels.swift):
      - `isTrustedDownloadURL(_:)`: HTTPS only, host `github.com`, path prefix `/yuvrajkap22/project.orbit/releases/`.
      - `normalizedSHA256(_:)`: accepts exact 64-character hex digests (normalized lowercase); rejects malformed values.
    - Added optional `sha256: String?` to `OrbitUpdateManifest` and `OrbitUpdateNotice.Kind.updateAvailable(downloadURL:sha256:)`.
-   - Updated [ReleaseNotesView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Updates/ReleaseNotesView.swift) to display the SHA-256 digest with a **Copy** button when present, labelled honestly: *"SHA-256 checksum (checks for corrupted or mismatched downloads)"*.
-   - Updated [OrbitUpdateService.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Services/UpdateService/OrbitUpdateService.swift) and [UpdateToastView.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Updates/UpdateToastView.swift).
+   - Updated [ReleaseNotesView.swift](ORBIT/Features/Updates/ReleaseNotesView.swift) to display the SHA-256 digest with a **Copy** button when present, labelled honestly: *"SHA-256 checksum (checks for corrupted or mismatched downloads)"*.
+   - Updated [OrbitUpdateService.swift](ORBIT/Services/UpdateService/OrbitUpdateService.swift) and [UpdateToastView.swift](ORBIT/Features/Updates/UpdateToastView.swift).
    - Synced `OrbitReleaseHistory.current(version:)` to `v1.1.12`.
 
 3. **Release Notes Window Dock-Policy Fix:**
-   - Updated [UpdateToastController.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/Features/Updates/UpdateToastController.swift) to conform to `NSWindowDelegate` and invoke `onReleaseNotesWillClose` when `releaseNotesWindow` closes.
-   - Wired `onReleaseNotesWillClose` in [OrbitApp.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/ORBIT/App/OrbitApp.swift) to `coordinator.updateActivationPolicyForWindows()`, so closing the Release Notes window as the last visible window switches Orbit cleanly to `.accessory`.
+   - Updated [UpdateToastController.swift](ORBIT/Features/Updates/UpdateToastController.swift) to conform to `NSWindowDelegate` and invoke `onReleaseNotesWillClose` when `releaseNotesWindow` closes.
+   - Wired `onReleaseNotesWillClose` in [OrbitApp.swift](ORBIT/App/OrbitApp.swift) to `coordinator.updateActivationPolicyForWindows()`, so closing the Release Notes window as the last visible window switches Orbit cleanly to `.accessory`.
 
 4. **Documentation & CI:**
-   - Removed `xattr -cr` from [README.md](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/README.md) (confirmed zero `xattr` mentions in `README.md` and `BUILD_AND_RELEASE.md`).
+   - Removed `xattr -cr` from [README.md](README.md) (confirmed zero `xattr` mentions in `README.md` and `BUILD_AND_RELEASE.md`).
    - Added step-by-step **System Settings → Privacy & Security → Open Anyway** first-launch instructions and honest SHA-256 verification notes (corrupted/mismatched downloads only — not proof of safety, since both files come from GitHub).
-   - Updated [BUILD_AND_RELEASE.md](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/BUILD_AND_RELEASE.md) for the self-signed `--release` workflow and certificate-switching Keychain/TCC impact.
-   - Added [.github/workflows/ci.yml](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/.github/workflows/ci.yml) (`macos-15`, `swift build`, `swift test`, no secrets/certs).
-   - Expanded [RELEASE_CHECKLIST.md](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/RELEASE_CHECKLIST.md).
-   - Added [OrbitPhase6Tests.swift](file:///Users/yuvrajkapoor/Documents/GitHub/project.orbit/Tests/OrbitCoreTests/OrbitPhase6Tests.swift) (4 unit tests).
+   - Updated [BUILD_AND_RELEASE.md](BUILD_AND_RELEASE.md) for the self-signed `--release` workflow and certificate-switching Keychain/TCC impact.
+   - Added [.github/workflows/ci.yml](.github/workflows/ci.yml) (`macos-15`, `swift build`, `swift test`, no secrets/certs).
+   - Expanded [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+   - Added [OrbitPhase6Tests.swift](Tests/OrbitCoreTests/OrbitPhase6Tests.swift) (4 unit tests).
 
 ---
 
